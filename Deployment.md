@@ -15,7 +15,7 @@ uv sync && uv run streamlit run app.py
 flowchart LR
     subgraph Deploy["Your deployment"]
         API["FastAPI container<br/>(Render / Fly / any host)"]
-        UI["Streamlit Cloud<br/>or Vercel frontend (phase 2)"]
+        UI["Vercel — web/ (Next.js)<br/>Streamlit Cloud (legacy)"]
     end
     subgraph Supa["Supabase project"]
         PG[("Postgres + pgvector<br/>rows · pages · chunks")]
@@ -60,7 +60,22 @@ HF_TOKEN=…                           # HU→EN translation
 With these set, **no application data lives in the repo or on server
 disk** — rows, fetched pages, embeddings and PDFs are all in Supabase.
 
-### 4. Run the API
+### 4. Run the frontend (Vercel)
+
+`web/` is the product UI — Next.js + shadcn/ui, fully open-source stack
+(TanStack Query, react-hook-form, nuqs, sonner).
+
+1. Import the repo in Vercel → set **root directory** to `web/`
+2. Env var: `NEXT_PUBLIC_API_URL=https://<api-host>`
+3. Add the Vercel origin to `PAPER_TRAIL_API_ORIGINS` on the API —
+   e.g. `https://your-app.vercel.app`
+
+The frontend only talks to the API; it never sees Supabase keys.
+Evidence jobs run minutes-long on the API host (durable `jobs` table),
+the browser just polls `GET /api/jobs/{id}` — Vercel's serverless
+timeouts don't apply.
+
+### 5. Run the API
 
 The `Dockerfile` builds the API container:
 
@@ -95,8 +110,8 @@ Deploys straight from this repo:
 ## Notes
 
 - **Service key stays server-side.** It bypasses RLS; never ship it to a
-  browser. Frontend auth (Supabase Auth + row-level policies) arrives
-  with the phase-2 web UI.
+  browser. The web frontend only calls the FastAPI endpoints; reviewer
+  auth on the API itself is still open work.
 - **Resetting state**: `uv run python scripts/reset_demo_state.py`
   clears domain rows in both profiles and keeps caches.
 - **Migrations are manual** — run them in the SQL editor; there is no

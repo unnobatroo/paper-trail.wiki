@@ -111,3 +111,16 @@ service, that belongs in an experiment script, not the test suite.
 that froze the current pipeline (chunk size, top-k, reranker choice) live
 in `experiments/results/`. These scripts are heavier (real models, real
 fetches) and are *not* part of the test suite.
+
+## Frontend (`web/`)
+
+```bash
+cd web
+cp .env.local.example .env.local   # NEXT_PUBLIC_API_URL=http://localhost:8000
+npm install && npm run dev         # → http://localhost:3000
+```
+
+Stack: Next.js App Router + TypeScript + Tailwind + shadcn/ui primitives;
+TanStack Query for fetching/polling, react-hook-form + zod for forms,
+nuqs for URL-synced filter state, sonner toasts, lucide icons,
+next-themes. Check with `npm run build` (typechecks) and `npm run lint`.
