@@ -1,5 +1,3 @@
-# Deployment
-
 Three deployment profiles, from "it runs" to "production".
 
 ## Profile A — everything local

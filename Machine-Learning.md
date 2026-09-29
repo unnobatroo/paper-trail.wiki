@@ -1,5 +1,3 @@
-# Machine Learning
-
 What models Paper Trail uses, where, and how to swap them. The guiding
 principle: **ML ranks and proposes; rules verify; humans decide.**
 

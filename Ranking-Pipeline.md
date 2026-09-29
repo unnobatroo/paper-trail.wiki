@@ -1,5 +1,3 @@
-# Ranking Pipeline
-
 How a confirmed commitment becomes a shortlist of evidence links. This is
 the retrieval engine of Paper Trail — deterministic, inspectable, and
 frozen by benchmark results, not vibes.

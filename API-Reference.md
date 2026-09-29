@@ -1,5 +1,3 @@
-# API Reference
-
 The FastAPI service (`src/paper_trail/api/`) exposes the whole review
 workflow as REST. Interactive docs live at `/docs` on a running instance;
 this page is the stable reference.

@@ -1,5 +1,3 @@
-# Data Layer
-
 Where things live and how they relate. Two storage profiles behind one
 set of interfaces: **local** (SQLite + files, for dev/tests) and
 **Supabase** (Postgres + pgvector + Storage, for real deployments).

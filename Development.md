@@ -1,5 +1,3 @@
-# Development
-
 Everything you need to work on Paper Trail locally — no cloud accounts
 required.
 
