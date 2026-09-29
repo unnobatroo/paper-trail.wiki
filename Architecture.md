@@ -1,5 +1,3 @@
-# Architecture
-
 How Paper Trail is put together. No prior knowledge assumed — read this
 before reading the code.
 
