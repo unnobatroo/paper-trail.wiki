@@ -1,5 +1,3 @@
-# Paper Trail Wiki
-
 **From policy text to implementation evidence.**
 
 Paper Trail reads a municipal climate strategy (the Józsefváros,
