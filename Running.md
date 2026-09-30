@@ -1,0 +1,76 @@
+How to run Paper Trail — on your laptop, or for real.
+
+## Locally
+
+You need Python 3.12+, [uv](https://docs.astral.sh/uv/), and Node for
+the frontend. Nothing else — no cloud account, no API keys.
+
+```bash
+git clone https://github.com/unnobatroo/paper-trail
+cd paper-trail
+uv sync                                                # backend deps
+uv run uvicorn paper_trail.api.app:app --app-dir src   # API on :8000
+
+cd web
+cp .env.local.example .env.local
+npm install && npm run dev                             # UI on :3000
+```
+
+The tests are a good sanity check, and they're fully offline by design:
+
+```bash
+uv run pytest          # ~33 tests, no keys, no network, seconds
+```
+
+### Offline vs real
+
+By default a first real evidence search downloads the MiniLM model
+(~220 MB into `data/models/`) and queries DuckDuckGo. For fully offline
+work — or tests — set these in `.env`:
+
+```bash
+PAPER_TRAIL_EMBED_MODEL=hashing    # deterministic stub, results meaningless
+PAPER_TRAIL_RERANKER=none
+PAPER_TRAIL_SEARCH=fixture         # replays cached hits from data/fixtures/
+```
+
+### With Supabase
+
+Run the three files in `supabase/migrations/` in the SQL editor, put
+`SUPABASE_URL` and `SUPABASE_KEY` (service role) in `.env`, and push the
+seed PDFs once with `uv run python scripts/push_data.py`. From then on,
+all state — rows, fetched pages, embeddings, documents, jobs — lives in
+Supabase and nothing is stored in the repo or on local disk.
+
+## Deployed
+
+The live instance runs on the cheapest thing that works:
+
+- **Frontend** — Vercel, root directory `web/`, one env var
+  (`NEXT_PUBLIC_API_URL` → the API). Pushes to `main` deploy
+  automatically.
+- **API** — Azure App Service on the free tier, deployed as a zip.
+  The durable jobs table is what makes this viable: if the instance
+  restarts mid-job, the sweeper marks it and it can be retried.
+- **Data** — Supabase (free tier): Postgres, pgvector, Storage,
+  jobs table.
+
+The API's `Dockerfile` also works on any container host (Render, Fly,
+Railway) — same env vars, same behaviour. The only thing to remember
+is `PAPER_TRAIL_MODEL_CACHE`: point it at persistent disk
+(`/home/data/models` on App Service) or the model re-downloads on every
+restart.
+
+One caveat worth knowing: MiniLM on 1 GB of RAM is workable but snug.
+Keep job concurrency low (the runner ships capped at two workers) and
+don't enable the local reranker — it's another ~1 GB. If quality ever
+justifies the cost, `JINA_API_KEY` moves both models to a hosted API
+and the F1 box barely notices.
+
+## Housekeeping
+
+- `scripts/reset_demo_state.py` — wipes domain data, keeps caches, so a
+  fresh demo doesn't re-fetch or re-embed anything.
+- `requirements.txt` is generated for the container build — regenerate
+  after dependency changes:
+  `uv export --format requirements-txt --no-hashes --no-dev --no-group ml`
