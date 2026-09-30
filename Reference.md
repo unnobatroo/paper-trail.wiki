@@ -53,11 +53,20 @@ you poll `GET /api/jobs/{id}` until it's `done` or `failed`.
 | `POST /api/candidates/{id}/accept` · `…/reject` · `POST /api/candidates/bulk` | review decisions |
 | `GET /api/commitments` | confirmed commitments |
 | `POST /api/commitments/{id}/find-evidence` | job: run the evidence finder |
-| `GET /api/links` | proposed links with evidence + budgets joined in (`?status=`, `?commitment_id=`) |
+| `GET /api/links` | proposed links (`?status=`, `?commitment_id=`); `?lite=1` drops snippets and budgets so the review queue stays small |
+| `GET /api/links/{id}` | one link with the full evidence record — what the inspector calls when you open a row |
 | `POST /api/links/{id}/decide` · `POST /api/links/bulk` | accept/reject, optionally overriding the relationship |
 | `GET /api/trail` | the finished record — commitments, accepted evidence, gaps |
 | `GET /api/jobs/{id}` | job status, progress line, result or error |
 | `POST /api/translate` | HU→EN machine translation (needs `HF_TOKEN`, else `503`) |
+
+Writes need a key, reads don't. When `PAPER_TRAIL_API_KEY` is set,
+every `POST` expects `Authorization: Bearer <key>` and answers `401`
+without it — the frontend keeps it in session storage after you enter
+it once (the lock icon in the sidebar). Unset means open access, which
+is fine for local dev. It's a shared key, not accounts — good enough to
+stop strangers from editing the record on a public deployment, not a
+multi-user permission system.
 
 CORS is `PAPER_TRAIL_API_ORIGINS`, comma-separated.
 
@@ -69,10 +78,11 @@ Everything lives in `.env` (see `.env.example`). The short list:
 |---|---|---|
 | `SUPABASE_URL` / `SUPABASE_KEY` | unset | set both → Postgres + pgvector + Storage; unset → local SQLite + files |
 | `PAPER_TRAIL_EMBED_MODEL` | MiniLM (local ONNX) | `hashing` for offline stubs, `jina` for hosted, or any fastembed model name |
-| `PAPER_TRAIL_RERANKER` | `none` | `jina`, `none`, or a local cross-encoder name |
+| `PAPER_TRAIL_API_KEY` | unset | shared key gating all mutations; unset = open |
+| `PAPER_TRAIL_RERANKER` | `auto` | `auto` uses hosted Jina when `JINA_API_KEY` is set; `none` disables; a model name runs it locally |
 | `PAPER_TRAIL_SEARCH` | `ddgs` | `ddgs` = live DuckDuckGo, `fixture` = offline replay for tests |
 | `PAPER_TRAIL_API_ORIGINS` | `http://localhost:3000` | CORS allowlist |
 | `PAPER_TRAIL_MODEL_CACHE` | `data/models` | where downloaded models live |
-| `JINA_API_KEY` | unset | enables hosted embeddings + reranking |
+| `JINA_API_KEY` | unset | enables the hosted reranker under `auto` mode; `PAPER_TRAIL_EMBED_MODEL=jina` also routes embeddings through it |
 | `HF_TOKEN` | unset | enables the translation endpoint |
 | `PAPER_TRAIL_MAX_DOC_CHARS` | 4,000,000 | emergency document bound — truncates *and* warns |
