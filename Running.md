@@ -64,8 +64,10 @@ restart.
 One caveat worth knowing: MiniLM on 1 GB of RAM is workable but snug.
 Keep job concurrency low (the runner ships capped at two workers) and
 don't enable the local reranker — it's another ~1 GB. If quality ever
-justifies the cost, `JINA_API_KEY` moves both models to a hosted API
-and the F1 box barely notices.
+justifies the cost, drop in a `JINA_API_KEY` and the default `auto`
+mode picks up the hosted reranker on the next restart;
+`PAPER_TRAIL_EMBED_MODEL=jina` moves embeddings up there too, and the
+F1 box barely notices either way.
 
 ## Housekeeping
 
