@@ -19,10 +19,15 @@ server-side and the data in one place.
 
 Everything starts with the climate strategy PDF. The ingestion service
 pulls it apart with a rule-based parser that understands this document's
-own structure — strategic goals, thematic goals, measures, targets. Each
-thing it finds becomes a **candidate**, and every candidate must carry
-its receipts: the page number and a verbatim excerpt, re-verified
-against the page text. No excerpt, no candidate.
+own structure — strategic goals, thematic goals, measures, targets — or,
+when configured, an LLM extractor against any OpenAI-compatible endpoint
+for layouts the rules don't know. Each thing it finds becomes a
+**candidate**, and every candidate must carry its receipts: the page
+number and a verbatim excerpt, re-verified against the page text. No
+excerpt, no candidate. A malformed LLM answer is retried page by page
+rather than silently dropping a whole window of the document — and an
+ingest that extracts nothing says so in the job result instead of
+leaving an unexplained empty queue.
 
 Candidates aren't commitments yet. They're a queue. A reviewer confirms
 or rejects each one — which is why the first screen of the app is built
@@ -36,9 +41,10 @@ job. Here's what it does:
 
 1. **Search.** It builds a short query from the commitment's title and
    code and asks DuckDuckGo for results on each allowed domain, one
-   `site:` query each. It also adds the known report PDFs from a
-   hand-maintained registry, because search engines surface those
-   poorly.
+   `site:` query each, retrying transient failures before giving up on
+   a domain. It also adds the known report PDFs from the
+   `official_sources` registry — a database table, not code — because
+   search engines surface those poorly.
 2. **Fetch.** Each URL gets downloaded once — HTML through trafilatura,
    PDFs through pypdf — and the extracted text is cached forever.
    Nothing is ever fetched twice.
@@ -50,9 +56,11 @@ job. Here's what it does:
 4. **Embed.** Every chunk becomes a vector via a multilingual MiniLM
    model (~220 MB of open-source ONNX, cached per page and model so
    re-runs embed nothing again).
-5. **Rank.** Cosine similarity picks the top 20 chunks; if a
-   cross-encoder reranker is configured it reorders them, otherwise the
-   vector order stands with a visible warning.
+5. **Rank.** A hybrid score picks the top 20 chunks — dense cosine
+   fused with stemmed lexical matching, a mix the benchmark measured
+   beating either signal alone on this corpus. If a cross-encoder
+   reranker is configured it reorders them, otherwise the fused order
+   stands with a visible warning.
 6. **Dedupe.** One candidate per source document — same URL, identical
    text, or a same-titled PDF at two URLs all collapse into one.
 7. **Extract.** Organisations, places, dates, and money figures get
@@ -96,6 +104,11 @@ A few design choices are load-bearing rather than incidental:
   reranker, search provider, and stores are each an ABC — tests run
   fully offline on stub providers, and production swaps in the real
   ones via environment variables alone.
+- **Writes can be gated.** On a public deployment, setting
+  `PAPER_TRAIL_REVIEW_KEY` makes every mutating endpoint require an
+  `X-Review-Key` header; reviewers type it into a sidebar dialog once
+  and it stays in their browser. It's a shared secret, not accounts —
+  unset means open review, which is what local dev uses.
 
 ## What we deliberately didn't build
 

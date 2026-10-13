@@ -19,7 +19,7 @@ npm install && npm run dev                             # UI on :3000
 The tests are a good sanity check, and they're fully offline by design:
 
 ```bash
-uv run pytest          # ~33 tests, no keys, no network, seconds
+uv run pytest          # ~40 tests, no keys, no network, seconds
 ```
 
 ### Offline vs real
@@ -36,11 +36,17 @@ PAPER_TRAIL_SEARCH=fixture         # replays cached hits from data/fixtures/
 
 ### With Supabase
 
-Run the three files in `supabase/migrations/` in the SQL editor, put
-`SUPABASE_URL` and `SUPABASE_KEY` (service role) in `.env`, and push the
-seed PDFs once with `uv run python scripts/push_data.py`. From then on,
-all state — rows, fetched pages, embeddings, documents, jobs — lives in
-Supabase and nothing is stored in the repo or on local disk.
+Run the files in `supabase/migrations/` in the SQL editor (001 through
+006, in order), put `SUPABASE_URL` and `SUPABASE_KEY` (service role) in
+`.env`, and push the seed PDFs once with
+`uv run python scripts/push_data.py`. From then on, all state — rows,
+fetched pages, embeddings, documents, jobs — lives in Supabase and
+nothing is stored in the repo or on local disk.
+
+Going the other way, `uv run python scripts/pull_data.py` mirrors the
+source PDFs, the benchmark files, and the `official_sources` registry
+into the local SQLite — so an offline dev run searches the same
+catalogue as production.
 
 ## Deployed
 
@@ -48,10 +54,14 @@ The live instance runs on the cheapest thing that works:
 
 - **Frontend** — Vercel, root directory `web/`, one env var
   (`NEXT_PUBLIC_API_URL` → the API). Pushes to `main` deploy
-  automatically.
+  automatically. `NEXT_PUBLIC_REVIEW_KEY` exists but is for private
+  deployments only — it ships in the JS bundle.
 - **API** — Azure App Service on the free tier, deployed as a zip.
   The durable jobs table is what makes this viable: if the instance
   restarts mid-job, the sweeper marks it and it can be retried.
+  Set `PAPER_TRAIL_REVIEW_KEY` here if strangers shouldn't be able to
+  click Confirm — the UI then asks reviewers for it via a sidebar
+  dialog.
 - **Data** — Supabase (free tier): Postgres, pgvector, Storage,
   jobs table.
 
