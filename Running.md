@@ -19,7 +19,8 @@ npm install && npm run dev                             # UI on :3000
 The tests are a good sanity check, and they're fully offline by design:
 
 ```bash
-uv run pytest          # ~40 tests, no keys, no network, seconds
+uv run pytest          # ~70 tests, no keys, no network, seconds
+cd web && npm test     # 17 frontend tests
 ```
 
 ### Offline vs real
@@ -33,6 +34,38 @@ PAPER_TRAIL_EMBED_MODEL=hashing    # deterministic stub, results meaningless
 PAPER_TRAIL_RERANKER=none
 PAPER_TRAIL_SEARCH=fixture         # replays cached hits from data/fixtures/
 ```
+
+### With your own models
+
+The embedder and the extraction LLM can run on any box that speaks the
+OpenAI API (llama.cpp, vLLM, TEI, Ollama). Point the app at it in `.env`:
+
+```bash
+PAPER_TRAIL_EMBED_MODEL=openai:bge-m3          # or just bge-m3
+PAPER_TRAIL_EMBED_BASE_URL=http://my-box:8081/v1
+PAPER_TRAIL_EMBED_API_KEY=                     # only if the server wants one
+
+PAPER_TRAIL_LLM_BASE_URL=http://my-box:8080/v1
+PAPER_TRAIL_LLM_API_KEY=local
+PAPER_TRAIL_LLM_MODEL=qwen2.5-vl-7b-instruct   # llama.cpp ignores the name
+PAPER_TRAIL_LLM_WINDOW=1                       # pages per call
+```
+
+Things to know:
+
+- Vectors are cached per model name (`openai:bge-m3`), so switching
+  models means re-embedding: clear the `fetched/` cache or the old
+  model's `chunks` rows. The same goes for pointing the base URL at a
+  server with different weights under the same model name.
+- The pgvector column is `vector(1024)`. Shorter vectors are padded,
+  wider ones fail loudly on write, so pick a model with 1024 dims or
+  fewer (BGE-M3 is exactly 1024).
+- The default window is 4 pages per LLM call. A small model on a shared
+  box may time out on that; `PAPER_TRAIL_LLM_WINDOW=1` sends one page per
+  call. If a multi-page call times out, the extractor retries that
+  window page by page.
+- Reranking stays off (`PAPER_TRAIL_RERANKER=none`) unless you also
+  configure one, so matches are ranked by text similarity only.
 
 ### With Supabase
 
@@ -60,8 +93,8 @@ The live instance runs on the cheapest thing that works:
   The durable jobs table is what makes this viable: if the instance
   restarts mid-job, the sweeper marks it and it can be retried.
   Set `PAPER_TRAIL_REVIEW_KEY` here if strangers shouldn't be able to
-  click Confirm — the UI then asks reviewers for it via a sidebar
-  dialog.
+  click Confirm — the UI then asks reviewers for it via a dialog in the
+  top bar.
 - **Data** — Supabase (free tier): Postgres, pgvector, Storage,
   jobs table.
 

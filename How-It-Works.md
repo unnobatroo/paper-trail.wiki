@@ -23,16 +23,19 @@ own structure — strategic goals, thematic goals, measures, targets — or,
 when configured, an LLM extractor against any OpenAI-compatible endpoint
 for layouts the rules don't know. Each thing it finds becomes a
 **candidate**, and every candidate must carry its receipts: the page
-number and a verbatim excerpt, re-verified against the page text. No
-excerpt, no candidate. A malformed LLM answer is retried page by page
+number and a verbatim excerpt, re-verified against the page text. (The
+LLM is asked for the page marker it was shown, not the number printed on
+the page, so the check looks at the right page.) No excerpt, no
+candidate. A malformed LLM answer is retried page by page
 rather than silently dropping a whole window of the document — and an
 ingest that extracts nothing says so in the job result instead of
 leaving an unexplained empty queue.
 
 Candidates aren't commitments yet. They're a queue. A reviewer confirms
-or rejects each one — which is why the first screen of the app is built
-like a triage inbox, with keyboard shortcuts and bulk actions, so
-clearing 49 candidates takes minutes rather than an afternoon.
+or rejects each one — which is why the app is built like a triage
+inbox, with keyboard shortcuts and bulk actions, so clearing 49
+candidates takes minutes rather than an afternoon. In the workspace these
+are the rows in the **to confirm** stage.
 
 ## Step two: hunting for evidence
 
@@ -54,8 +57,10 @@ job. Here's what it does:
    emergency size limit, and hitting it produces a visible warning
    rather than a quiet cut.
 4. **Embed.** Every chunk becomes a vector via a multilingual MiniLM
-   model (~220 MB of open-source ONNX, cached per page and model so
-   re-runs embed nothing again).
+   model (~220 MB of open-source ONNX) by default, or via any
+   OpenAI-compatible embeddings server such as BGE-M3 on your own box.
+   Vectors are cached per page and model name so re-runs embed nothing
+   again.
 5. **Rank.** A hybrid score picks the top 20 chunks — dense cosine
    fused with stemmed lexical matching, a mix the benchmark measured
    beating either signal alone on this corpus. If a cross-encoder
@@ -78,7 +83,11 @@ organisations, locations, or years. A suggested relationship label —
 `probably_unrelated` — comes from simple thresholds over that score.
 It's a hint for the reviewer, never a verdict.
 
-## Step three: the trail
+## Step three: reviewing matches and the trail
+
+Search results arrive as suggested matches (the **to review** stage).
+Each match shows the source, the passage and the suggested relationship,
+and is confirmed or rejected right in the detail panel or in bulk.
 
 Confirmed commitments plus accepted links make up the trail — the
 public-facing record of what was promised and what evidence exists for
@@ -101,12 +110,14 @@ A few design choices are load-bearing rather than incidental:
   collapse into the same job, and a worker that dies mid-run gets
   marked failed rather than silently lost.
 - **Everything swappable sits behind a small interface.** The embedder,
-  reranker, search provider, and stores are each an ABC — tests run
-  fully offline on stub providers, and production swaps in the real
-  ones via environment variables alone.
+  reranker and search provider are ABCs, and storage is two protocols
+  (`PolicyStore`, `EvidenceStore` in `repositories/ports.py`) that both
+  the SQLite and the Supabase repositories satisfy. Services only see
+  the interface — tests run fully offline on stub providers, and
+  production swaps in the real ones via environment variables alone.
 - **Writes can be gated.** On a public deployment, setting
   `PAPER_TRAIL_REVIEW_KEY` makes every mutating endpoint require an
-  `X-Review-Key` header; reviewers type it into a sidebar dialog once
+  `X-Review-Key` header; reviewers type it into a dialog in the top bar once
   and it stays in their browser. It's a shared secret, not accounts —
   unset means open review, which is what local dev uses.
 

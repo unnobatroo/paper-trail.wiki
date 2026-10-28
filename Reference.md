@@ -60,8 +60,8 @@ you poll `GET /api/jobs/{id}` until it's `done` or `failed`.
 | `POST /api/candidates/{id}/accept` · `…/reject` · `POST /api/candidates/bulk` | review decisions |
 | `GET /api/commitments` | confirmed commitments |
 | `POST /api/commitments/{id}/find-evidence` | job: run the evidence finder |
-| `GET /api/links` | proposed links (`?status=`, `?commitment_id=`); `?lite=1` drops snippets and budgets so the review queue stays small |
-| `GET /api/links/{id}` | one link with the full evidence record — what the inspector calls when you open a row |
+| `GET /api/links` | proposed links (`?status=`, `?commitment_id=`); `?lite=1` drops snippets and budgets so the workspace list stays small |
+| `GET /api/links/{id}` | one link with the full evidence record — what the detail panel calls when you expand a match |
 | `POST /api/links/{id}/decide` · `POST /api/links/bulk` | accept/reject, optionally overriding the relationship |
 | `GET /api/trail` | the finished record — commitments, accepted evidence, gaps |
 | `GET /api/jobs/{id}` | job status, progress line, result or error |
@@ -72,7 +72,7 @@ every `POST` that changes the record (review decisions, ingest,
 find-evidence — but not `translate`) expects `X-Review-Key: <key>` and
 answers `403` without it. The frontend keeps it in the browser's
 localStorage after you enter it once — the "Review key" dialog in the
-sidebar, shown when `GET /api/meta` reports `review_required`. Unset
+top bar, shown when `GET /api/meta` reports `review_required`. Unset
 means open access, which is fine for local dev. It's a shared key, not
 accounts — good enough to stop strangers from editing the record on a
 public deployment, not a multi-user permission system. For a private
@@ -87,7 +87,8 @@ Everything lives in `.env` (see `.env.example`). The short list:
 | Variable | Default | What it controls |
 |---|---|---|
 | `SUPABASE_URL` / `SUPABASE_KEY` | unset | set both → Postgres + pgvector + Storage; unset → local SQLite + files |
-| `PAPER_TRAIL_EMBED_MODEL` | MiniLM (local ONNX) | `hashing` for offline stubs, `jina` for hosted, or any fastembed model name |
+| `PAPER_TRAIL_EMBED_MODEL` | MiniLM (local ONNX) | `hashing` for offline stubs, `jina` for hosted, `openai:<model>` / `bge-m3` for an OpenAI-compatible server, or any fastembed model name |
+| `PAPER_TRAIL_EMBED_BASE_URL` / `_API_KEY` | unset | endpoint (and optional bearer token) for the `openai:` embedder, e.g. `http://my-box:8081/v1` |
 | `PAPER_TRAIL_REVIEW_KEY` | unset | shared key gating all mutations via `X-Review-Key`; unset = open |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | web side — where the API lives |
 | `NEXT_PUBLIC_REVIEW_KEY` | unset | web side — bakes the review key into the bundle; private UIs only |
@@ -102,6 +103,7 @@ Everything lives in `.env` (see `.env.example`). The short list:
 | `PAPER_TRAIL_DEPLOYMENT` | empty | badge shown in the UI (e.g. the municipality tracked) |
 | `PAPER_TRAIL_BASELINE_YEAR` | derived | evidence published earlier is forced to background |
 | `PAPER_TRAIL_LLM_BASE_URL` / `_API_KEY` / `_MODEL` | unset | LLM extractor via any OpenAI-compatible endpoint, instead of the rule parser |
+| `PAPER_TRAIL_LLM_WINDOW` | 4 | pages per LLM call; use 1 for small local models |
 | `PAPER_TRAIL_STORAGE_BUCKET` | `source-documents` | Supabase Storage bucket for the PDFs |
 | `JINA_API_KEY` | unset | enables the hosted reranker under `auto` mode; `PAPER_TRAIL_EMBED_MODEL=jina` also routes embeddings through it |
 | `HF_TOKEN` | unset | enables the translation endpoint |
