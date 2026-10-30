@@ -1,3 +1,2 @@
-[Repository](https://github.com/unnobatroo/paper-trail) ·
-[Live](https://paper-trail.vercel.app) · GPL-3.0 ·
+[Repository](https://github.com/unnobatroo/paper-trail) · GPL-3.0 ·
 Nothing reaches the record without a human click
