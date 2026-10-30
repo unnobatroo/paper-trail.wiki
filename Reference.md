@@ -1,116 +1,175 @@
-Look-up page: every endpoint and every setting. The schema is in
-[[Database]]; interactive API docs are at `/docs` on a running instance.
+This is the look-up page: every setting, command, script, API endpoint and keyboard shortcut, in tables. It's for developers and operators who already know what they're looking for. For the *why*, follow the links to the explanation pages. The database schema is on [[Database]]. A running instance also serves interactive API docs at `/docs`.
 
-## API
+## Settings
 
-Reads and decisions are synchronous. Ingest and evidence search return
-`202` with a job; poll `GET /api/jobs/{id}` until `done` or `failed`.
-"Key" means the endpoint requires `X-Review-Key` when
-`PAPER_TRAIL_REVIEW_KEY` is set (`403` without it).
+Settings are environment variables, or lines in a gitignored `.env` file in the repository root (environment variables win). They're defined in `src/paper_trail/infrastructure/settings.py`. Production values come from `deploy/zakazserver/docker-compose.yml`; a dash means production uses the default.
+
+### Runtime
+
+| Variable | Default | Production | What it does |
+|---|---|---|---|
+| `APP_ENV` | `development` | `production` | `development`, `test` or `production`. Production refuses to start unless `JOB_MODE=external`, the API has a `REVIEW_KEY` of 32+ characters, and embeddings come from an `openai:` model at `EMBED_BASE_URL` |
+| `DATABASE_URL` | **required** | per service | PostgreSQL connection string (`postgresql://...`). The only store |
+| `PROCESS_ROLE` | `api` | `api` / `worker` | which process this is; the worker refuses to run unless it's `worker` |
+| `JOB_MODE` | `internal` | `external` | `internal`: jobs run in a thread pool inside the app (development). `external`: the app only queues jobs in Postgres for the worker |
+| `REVIEW_KEY` | empty | a secret (empty for the worker) | shared secret for every change. Empty means open review (fine locally) |
+| `DEPLOYMENT` | empty | - | a badge in the workspace's top bar, e.g. the municipality's name |
+| `API_ORIGINS` | empty | - | comma-separated CORS origins for *other* clients of the REST API; the workspace is same-origin and doesn't need it |
+
+### Documents and language
+
+| Variable | Default | Production | What it does |
+|---|---|---|---|
+| `DOCUMENT_DIR` | `data/source_documents` | - | folder the *Ingest* dialog lists PDFs from; Docling writes parsed output to `parsed/` inside it |
+| `SOURCE_LANGUAGE` | `hu` | - | code of the language profile to load from the database |
+| `BASELINE_YEAR` | guessed | - | strategy year; evidence published earlier can only be background. Unset: the earliest `/YYYY/MM/` in a document URL |
+| `PARSER` | `pypdf` | `docling` | PDF reader. `docling` adds layout, tables and OCR (needs the `parsing` extra); pypdf stays the fallback |
+| `PARSER_DEVICE` | `cpu` | `cpu` | `cuda` runs Docling on the GPU (`worker-gpu.yml`) |
+| `NLP` | `rules` | `huspacy` | `huspacy` adds Hungarian lemmas for keyword search and passage entities (needs the `hungarian` extra and the model wheel). `rules` uses Postgres full-text search with the profile's text config |
+| `NER` | `none` | `gliner` | `gliner`: GLiNER finds organisations, places and dates (needs `uv sync --extra ner`, the worker image has it). `none`: only bare years |
+| `MAX_DOC_CHARS` | `4000000` | - | emergency size limit per fetched document; longer text is cut and a warning shown |
+
+### Evidence search
+
+| Variable | Default | Production | What it does |
+|---|---|---|---|
+| `SEARCH_PROVIDER` | `ddgs` | `searxng` | `searxng` (private instance), `fixture` (replays `data/fixtures/search_results.jsonl`), anything else: DuckDuckGo via `ddgs` |
+| `SEARXNG_URL` | unset | `http://searxng:8080` | required when `SEARCH_PROVIDER=searxng` |
+| `ALLOWED_DOMAINS` | empty | from `.env` | extra evidence domains on top of the source registry. Prefer registry rows (`maintenance source add`) |
+| `SITEMAPS` | `false` | - | also discover documents from the sitemaps and feeds of allowed domains |
+| `FETCH_WORKERS` | `2` | - | pages downloaded in parallel (1 to 8) |
+
+### Models
+
+| Variable | Default | Production | What it does |
+|---|---|---|---|
+| `EMBED_MODEL` | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | `openai:Qwen/Qwen3-Embedding-0.6B` | embedder. `openai:<model>` = an OpenAI-compatible server; `hashing` = offline stub; anything else = a local fastembed model. At most 1024 dimensions |
+| `EMBED_BASE_URL` | unset | `https://goethe:8443/v1` | endpoint for `openai:` embeddings |
+| `EMBED_API_KEY` | unset | Goethe key | its key |
+| `RERANKER` | `none` | `goethe` | `none`, `off` or empty: no reranker. Anything else: the `/rerank` server at `RERANK_BASE_URL` |
+| `RERANK_BASE_URL` | unset | `https://goethe:8443/v1` | rerank endpoint; required when a reranker is on |
+| `RERANK_API_KEY` | unset | Goethe key | its key |
+| `RERANK_MODEL` | `BAAI/bge-reranker-v2-m3` | `paper-trail/bge-reranker-v2-m3-bf16` | model id the rerank server knows |
+| `RERANK_K` | `20` | - | passages sent to the reranker (1 to 20) |
+| `RERANK_BATCH` | `2` | `20` | passages per rerank request (1 to 20); a GPU server takes all 20 at once |
+| `LLM_BASE_URL` | unset | `https://goethe:8443/v1` | OpenAI-compatible chat endpoint for extraction and notes. Unset: nothing is extracted |
+| `LLM_API_KEY` | unset | Goethe key | its key |
+| `LLM_MODEL` | empty | `unnobatroo/paper-trail-qwen3-4b-instruct-hu-awq` | model id; extraction needs both this and `LLM_BASE_URL` |
+| `LLM_WINDOW` | `4` | `1` | pages per LLM call (1 to 16); small models want 1 |
+| `LLM_CONCURRENCY` | `1` | `4` | LLM calls in flight (1 to 8); match the server's max concurrency |
+| `MODEL_CA_BUNDLE` | unset | `/run/goethe/server.crt` | CA certificate for model servers only (Goethe's self-signed one). Public sites are still verified normally |
+| `MODEL_CACHE` | `data/models` | `/app/model-cache` | where downloaded models (fastembed, GLiNER) are kept |
+| `HF_TOKEN` | unset | unset | enables `POST /api/translate` (Hugging Face inference API). Never active in production |
+| `MT_MODEL` | `Helsinki-NLP/opus-mt-<language>-en` | unset | translation model override |
+
+### Outside the app's settings
+
+| Variable | Used by | What it does |
+|---|---|---|
+| `TEST_DATABASE_URL` | the test suite, `scripts/ops/check_postgres.py` | owner login on a **throwaway** pgvector server |
+| `NICEGUI_STORAGE_PATH` | the Docker image | where per-browser workspace storage lives (`/app/data/.nicegui`) |
+| `EMBED_ID`, `RERANK_ID`, `LLM_ID` | `goethe-phase.sh` | override the model ids each phase loads |
+| `HF_HOME`, `XDG_CACHE_HOME`, `OMP_NUM_THREADS`, `TOKENIZERS_PARALLELISM` | Compose | library cache locations and CPU thread limits |
+
+The deployment's own `.env` (passwords, domain, Goethe key...) is listed on [[Deployment]].
+
+## Make targets
+
+| Command | What it does |
+|---|---|
+| `make setup` | `uv sync`: install dependencies into `.venv/` |
+| `make dev` | API + workspace on http://localhost:8000 with auto-reload (`uvicorn paper_trail.ui.main:app`) |
+| `make test` | `uv run pytest -q`; needs `TEST_DATABASE_URL` |
+| `make check` | what CI gates on: the tests, then `uvx pre-commit run --all-files` (ruff, uv-lock) |
+| `make fmt` | run the pre-commit fixers |
+| `make clean` | remove `.pytest_cache`, `.ruff_cache`, `.nicegui` |
+
+Optional dependency groups: `uv sync --extra parsing` (Docling), `--extra hungarian` (spaCy for huSpaCy), `--extra ner` (GLiNER).
+
+## Maintenance CLI
+
+`python -m paper_trail.maintenance --help` lists everything. `reset`, `rerun` and `source` read `DATABASE_URL` from the **environment only** (not `.env`) and need the owner login; `profile` and `notes` use the normal settings.
+
+| Command | What it does |
+|---|---|
+| `reset` | dry run: count the generated rows that would be erased |
+| `reset --yes` | erase them in one transaction: unreviewed links; evidence, money and artifact links nothing decided points at; unreviewed candidates that never became commitments; finished jobs; orphaned notes |
+| `reset --cache --yes` | also drop fetched pages and passage vectors |
+| `reset --everything --yes` | empty every table, **human decisions and the source registry too**; only language profiles and places stay. Take a backup first |
+| `rerun` | queue an evidence search for every commitment (a waiting identical job is reused) |
+| `rerun --ingest NAME --title T --publisher P [--url U]` | also re-extract a document first; `--ingest` can repeat |
+| `source add URL --publisher P [--title T] [--jurisdiction J]` | add or update a registry source. `J` is one of `district_municipality`, `metropolitan_municipality`, `public_utility_water`, `public_utility_heating`, `national_government`; omit it for the municipality's own sites |
+| `source list` | print the registry with each source's owner |
+| `profile import FILE` | load a language profile JSON (validated first). Examples: `tests/fixtures/profiles/hu.json`, `en.json` |
+| `profile export CODE` | print a stored profile as JSON |
+| `notes import FILE` | load notes from a JSONL file, one note per line (all lines validated first) |
+| `notes generate [--links] [--redo] [--limit N]` | have the LLM write notes for unreviewed candidates (and links with `--links`); needs the extraction phase |
+
+The job worker itself: `python -m paper_trail.worker` (needs `PROCESS_ROLE=worker` and the `paper_trail_worker` login).
+
+## Scripts
+
+| Script | What it does |
+|---|---|
+| `scripts/ops/check_postgres.py` | integration check of migrations, roles, triggers, queue and index against an empty throwaway database (`TEST_DATABASE_URL`) |
+| `scripts/ops/seed_gazetteer.py AREA [--admin-level N]` | seed `places` with an area's streets, squares and parks from OpenStreetMap. Level 9 = a Budapest district, 8 = most towns |
+| `scripts/ml/check_gold.py FILES --docs DIR --out FILE [--sample N]` | keep only gold rows whose quote is really on their page; print failures and N survivors per document for a spot check |
+| `scripts/ml/eval_extraction.py --gold FILE --docs DIR --base-url URL --model M --key-file K [--ca CRT] [--concurrency N] [--out FILE] [--dump FILE] [--baseline FILE]` | score an LLM extractor per document; `--baseline` is the ship gate ([[Models]]) |
+| `scripts/ml/benchmark_retrieval.py CORPUS [--model M] [--base-url U] [--rerank-url U] [--huspacy] [--k N]` | recall and MRR of the hybrid index on labelled passages (`DATABASE_URL` = a scratch database) |
+| `scripts/ml/finetune/build_dataset.py --doc ID=PDF --out FILE [--holdout ID] [--gold FILE]` | turn review decisions into training examples |
+| `scripts/ml/finetune/lora_job.py BASE DATASET OUT_REPO` | LoRA fine-tune as a Hugging Face Job; `OUT_REPO` = `-` for a smoke run |
+| `scripts/ml/quantize/build_calibration.py EXPORT_DIR OUT` | pick 512 calibration passages |
+| `scripts/ml/quantize/awq_job.py BASE CALIBRATION OUT_REPO` | 4-bit AWQ as a Hugging Face Job, to a private repository |
+| `deploy/zakazserver/goethe-phase.sh retrieval\|extraction\|status` | switch or show the GPU phase |
+| `deploy/zakazserver/backup.sh` | the backup loop (`once` for a single run); runs inside the `backup` service |
+| `deploy/zakazserver/restore-check.sh DIR` | verify and test-restore a backup into a throwaway container |
+
+## REST API
+
+Reads and decisions answer immediately. Ingest and evidence search answer `202` with a job; poll `GET /api/jobs/{id}` until its `status` is `done` or `failed`. **Key** means the endpoint needs the `X-Review-Key` header when `REVIEW_KEY` is set (`403` without it).
 
 | Endpoint | Key | What it does |
 |---|---|---|
 | `GET /healthz` | | liveness |
-| `GET /readyz` | | database write check in a rolled-back transaction, `503` on failure |
-| `GET /api/meta` | | storage backend, models, search provider, `review_required` |
+| `GET /readyz` | | database write check in a rolled-back transaction; `503` on failure |
+| `GET /api/meta` | | what this deployment runs: embedder, reranker, search provider, whether an LLM is configured, `review_required`, language profile loaded, glossary |
 | `GET /api/documents` | | ingested documents |
-| `GET /api/documents/available` | | files in the document directory |
-| `POST /api/documents/ingest` | ✓ | job: extract candidates from a document |
-| `GET /api/candidates` | | the confirm queue (`?status=`) |
-| `POST /api/candidates/{id}/accept` · `/reject` | ✓ | decide one candidate; accept refuses an unverified receipt (`422`) |
-| `POST /api/candidates/bulk` | ✓ | decide many |
+| `GET /api/documents/available` | | files in the document folder |
+| `POST /api/documents/ingest` | ✓ | job: extract candidates. Body: `name`, `title`, `publisher`, optional `url`. `404` if the file isn't there |
+| `GET /api/candidates` | | candidates with their notes; `?status=unreviewed\|accepted\|rejected` |
+| `POST /api/candidates/{id}/accept` | ✓ | confirm, optionally with `kind`, `title`, `parent_id`; returns `commitment_id`. `422` without a verified receipt |
+| `POST /api/candidates/{id}/reject` | ✓ | reject |
+| `POST /api/candidates/bulk` | ✓ | `accept: [ids]`, `reject: [ids]`, `reject_rest: true` rejects every remaining unreviewed candidate |
 | `GET /api/commitments` | | confirmed commitments |
-| `POST /api/commitments/{id}/find-evidence` | ✓ | job: evidence search |
-| `POST /api/commitments/{id}/jurisdiction` | ✓ | set the asset owner |
-| `GET /api/links` | | suggested links (`?status=`, `?commitment_id=`, `?lite=1` drops passages and budgets) |
+| `POST /api/commitments/{id}/find-evidence` | ✓ | job: evidence search; an identical waiting job is reused |
+| `POST /api/commitments/{id}/jurisdiction` | ✓ | set the asset owner: `{"jurisdiction": "public_utility_water"}` |
+| `GET /api/links` | | links with evidence, money and notes; `?status=`, `?commitment_id=`, `?lite=true` drops passages and money |
 | `GET /api/links/{id}` | | one link with its full evidence |
-| `POST /api/links/{id}/decide` · `POST /api/links/bulk` | ✓ | accept or reject, optionally with a relationship |
-| `GET /api/trail` | | commitments with accepted evidence, status, budget states, audit findings and gaps |
-| `GET /api/jobs` · `GET /api/jobs/{id}` | | active jobs of a kind · one job |
-| `POST /api/translate` | | source-language → English for UI strings, disabled in production |
+| `POST /api/links/{id}/decide` | ✓ | `{"decision": "accept"\|"reject", "relationship": ...}` |
+| `POST /api/links/bulk` | ✓ | `accept: [ids]`, `relationships: {id: relationship}`, `reject: [ids]` |
+| `GET /api/trail` | | every commitment with accepted evidence, status, budget states, findings and gaps |
+| `GET /api/jobs?kind=ingest\|find_evidence` | | jobs of that kind still queued or running |
+| `GET /api/jobs/{id}` | | one job: status, progress, result, error |
+| `POST /api/translate` | | up to 50 texts of up to 4,000 characters to English; `503` unless `HF_TOKEN` is set outside production |
 
-The frontend's TypeScript types are generated from this API's OpenAPI
-schema ([[Running]]). CORS is `PAPER_TRAIL_API_ORIGINS`.
+Relationship values: `direct_implementation`, `supporting`, `budget`, `related_but_indirect`, `probably_unrelated`.
 
-## Configuration
+Every response carries an `X-Request-ID` header, and every request is logged as one JSON line with its id, path, status and duration.
 
-Environment variables or a gitignored `.env`. Production values live in
-`deploy/zakazserver/.env` and the Compose file.
+## Keyboard shortcuts
 
-### Runtime and storage
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `PAPER_TRAIL_ENV` | `development` | `production` enforces: PostgreSQL, external jobs, a review key of 32+ characters for the API, a local embedding endpoint, no hosted inference |
-| `PAPER_TRAIL_DATABASE_URL` | unset | PostgreSQL; unset = SQLite |
-| `PAPER_TRAIL_DB` | `data/processed/paper_trail.db` | SQLite file |
-| `PAPER_TRAIL_PROCESS_ROLE` | `api` | `api` or `worker` |
-| `PAPER_TRAIL_JOB_MODE` | `internal` | `internal` runs jobs in the API process (dev), `external` only enqueues for the worker |
-| `PAPER_TRAIL_DOCUMENT_DIR` | `data/source_documents` | where source documents and parsed artifacts live |
-| `PAPER_TRAIL_MODEL_CACHE` | `data/models` | downloaded models |
-| `PAPER_TRAIL_API_ORIGINS` | `http://localhost:3000` | CORS origins, comma-separated |
-| `PAPER_TRAIL_REVIEW_KEY` | unset | shared secret for mutating endpoints; unset = open review |
-| `PAPER_TRAIL_DEPLOYMENT` | empty | badge shown in the UI |
-
-### Sources and search
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `PAPER_TRAIL_SEARCH` | `ddgs` | `searxng`, `ddgs` (DuckDuckGo) or `fixture` (offline replay) |
-| `PAPER_TRAIL_SEARXNG_URL` | unset | private SearXNG, required for `searxng` |
-| `PAPER_TRAIL_ALLOWED_DOMAINS` | empty | extra evidence domains on top of the registry; prefer registry rows |
-| `PAPER_TRAIL_SITEMAPS` | `false` | discover documents from sitemaps and feeds of allowed domains |
-| `PAPER_TRAIL_FETCH_WORKERS` | `2` | concurrent fetches (1–8) |
-| `PAPER_TRAIL_MAX_DOC_CHARS` | `4000000` | emergency document bound, truncates and warns |
-| `PAPER_TRAIL_BASELINE_YEAR` | derived | evidence published earlier can only be background |
-| `PAPER_TRAIL_LANGUAGE` | `hu` | language profile for the deterministic rules (`hu`, `en`) |
-
-### Parsing and language
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `PAPER_TRAIL_PARSER` | `pypdf` | `docling` for layout, tables and OCR (pypdf stays the fallback) |
-| `PAPER_TRAIL_PARSER_DEVICE` | `cpu` | `cuda` for GPU Docling |
-| `PAPER_TRAIL_NLP` | `rules` | `huspacy` for Hungarian lemmas and passage NER |
-
-### Models
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `PAPER_TRAIL_EMBED_MODEL` | multilingual MiniLM (local) | `openai:<model>` for an OpenAI-compatible server, `hashing` offline stub, `jina` hosted |
-| `PAPER_TRAIL_EMBED_BASE_URL` · `_API_KEY` | unset | endpoint and key for `openai:` embeddings |
-| `PAPER_TRAIL_RERANKER` | `auto` | `goethe` (any `/rerank` endpoint), `none`, `jina`, or a local model name; `auto` = Jina when `JINA_API_KEY` is set |
-| `PAPER_TRAIL_RERANK_BASE_URL` · `_API_KEY` | unset | endpoint and key for `goethe` |
-| `PAPER_TRAIL_RERANK_K` | `20` | passages sent to the reranker |
-| `PAPER_TRAIL_RERANK_BATCH` | `2` | passages per rerank request; `20` for a GPU server |
-| `PAPER_TRAIL_LLM_BASE_URL` · `_API_KEY` · `_MODEL` | unset | LLM extractor endpoint; unset = rules only |
-| `PAPER_TRAIL_LLM_WINDOW` | `4` | pages per LLM call; `1` for small models |
-| `PAPER_TRAIL_LLM_CONCURRENCY` | `1` | LLM calls in flight; match the server's max concurrency |
-| `PAPER_TRAIL_MODEL_CA_BUNDLE` | unset | CA certificate for model servers only (Goethe's self-signed one) |
-| `PAPER_TRAIL_SPARSE` | `false` | optional BGE-M3 sparse vectors on CPU (needs the `sparse` extra) |
-| `JINA_API_KEY` | unset | hosted Jina reranker/embeddings (development only) |
-| `HF_TOKEN` · `PAPER_TRAIL_MT_MODEL` | unset | UI machine translation (development only) |
-
-### Deployment (`deploy/zakazserver/.env`)
-
-`POSTGRES_PASSWORD`, `PAPER_TRAIL_API_DB_PASSWORD`,
-`PAPER_TRAIL_WORKER_DB_PASSWORD`, `PAPER_TRAIL_REVIEW_KEY`,
-`SEARXNG_SECRET`, `ACME_EMAIL`, `PAPER_TRAIL_DOMAIN`,
-`PAPER_TRAIL_BACKUP_DIR`, `HUSPACY_MODEL_URL`, `PAPER_TRAIL_SPARSE`,
-`GOETHE_API_KEY`, `GOETHE_CERT`. See [[Deployment]].
-
-## Command-line tools
-
-| Command | What it does |
+| Key | Action |
 |---|---|
-| `python -m paper_trail.worker` | the job worker |
-| `python -m paper_trail.maintenance reset · rerun · source` | erase generated output, re-queue, manage the source registry |
-| `scripts/ops/migrate_local.py` | import a public record ([[Database]]) |
-| `scripts/ops/check_postgres.py` | Postgres integration check |
-| `scripts/ops/seed_gazetteer.py` | seed streets from OpenStreetMap |
-| `scripts/ops/export_openapi.py` | write the OpenAPI snapshot for type generation |
-| `scripts/ml/eval_extraction.py` | extraction evaluation ([[Models]]) |
-| `scripts/ml/benchmark_retrieval.py` | retrieval benchmark |
-| `scripts/ml/quantize/` | calibration set and AWQ job |
-| `deploy/zakazserver/goethe-phase.sh` | switch GPU phases |
-| `deploy/zakazserver/backup.sh` · `restore-check.sh` | backups and restore verification |
+| `j` / `k` | next / previous row |
+| `x` | select the row for bulk actions |
+| `c` | confirm (in *To confirm*) |
+| `r` | reject (in *To confirm*) |
+| `s` | find evidence (in *To search*) |
+| `/` | focus the search box |
+
+Details on [[Reviewing]].
+
+## Next
+
+- Where these settings live in production: [[Deployment]].
+- The tables behind the endpoints: [[Database]].

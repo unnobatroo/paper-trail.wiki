@@ -1,106 +1,190 @@
-PostgreSQL 16 with pgvector in production, SQLite for local development
-and tests. Both implement the same storage ports
-(`repositories/ports.py`); rows are mapped to the domain models in one
-place (`repositories/mapping.py`).
+This page describes where Paper Trail keeps its data: the tables, how they connect, how the schema changes over time, and the database logins that enforce human review. It's reference material for developers and operators, with enough explanation that a newcomer can follow why it's built this way.
 
-## Tables
+**What you'll learn:** the three groups of tables, the main relationships (as a diagram), how migrations work, and how the database itself stops the worker from making decisions.
 
-**Public record** (written by the pipeline, decided by people):
+## One database
+
+Everything lives in **PostgreSQL 16 with the pgvector extension**: the public record, the deployment's configuration data, the cache of fetched pages and their embeddings, and the job queue. There's no second store, no file database and no separate vector service. Development and tests use a throwaway pgvector container ([[Getting-Started]]).
+
+The code talks to it through SQLAlchemy Core in `repositories/store.py` (records), `repositories/postgres/index.py` (pages, passages, hybrid search) and `repositories/postgres/jobs.py` (the queue). Rows become domain models in one place, `repositories/mapping.py`.
+
+## The main tables
+
+```mermaid
+erDiagram
+    documents ||--o{ candidates : "extracted from"
+    candidates ||--o| commitments : "confirmed as"
+    commitments ||--o{ commitments : "parent of"
+    commitments ||--o{ evidence : "searched for"
+    commitments ||--o{ links : "has"
+    evidence ||--o{ links : "suggested in"
+    evidence ||--o{ budgets : "mentions money"
+    evidence ||--o{ artifact_evidence : "names"
+    implementation_artifacts ||--o{ artifact_evidence : "named by"
+    pages ||--o{ chunks : "cut into"
+
+    documents {
+        bigint id PK
+        text title
+        text publisher
+        text url
+    }
+    candidates {
+        bigint id PK
+        bigint document_id FK
+        text suggested_type
+        text normalized_title
+        int source_page
+        text source_excerpt "the receipt"
+        bool excerpt_on_page
+        text review_status
+    }
+    commitments {
+        bigint id PK
+        bigint candidate_id FK
+        bigint parent_id FK
+        text kind
+        text title
+        text asset_owner_jurisdiction
+    }
+    evidence {
+        bigint id PK
+        bigint commitment_id FK
+        text url
+        text snippet "the passage"
+        text status_hint
+        text polarity
+        text flags
+    }
+    links {
+        bigint id PK
+        bigint commitment_id FK
+        bigint evidence_id FK
+        float score
+        text suggested_relationship
+        text relationship
+        text review_status
+    }
+    budgets {
+        bigint id PK
+        bigint evidence_id FK
+        text kind "budget state"
+        text currency
+        text amount_raw
+        int fiscal_year
+    }
+    implementation_artifacts {
+        bigint id PK
+        text procurement_id
+        text status
+    }
+    artifact_evidence {
+        bigint artifact_id FK
+        bigint evidence_id FK
+    }
+    pages {
+        bigint id PK
+        text url
+        text text
+    }
+    chunks {
+        bigint id PK
+        bigint page_id FK
+        text embed_model
+        vector embedding "1024 dims"
+    }
+```
+
+### Public record (written by the pipeline, decided by people)
 
 | Table | What it holds |
 |---|---|
-| `documents` | ingested source documents |
-| `candidates` | extracted claims awaiting review, each with page and verbatim excerpt |
-| `commitments` | accepted candidates, a parent/child tree, with `asset_owner_jurisdiction` |
-| `evidence` | matched passages from official sources, with entities, status hint, polarity, flags, procurement ids and parcels |
-| `links` | commitment ↔ evidence suggestions; `review_status` starts `unreviewed` |
-| `budgets` | money quoted verbatim, one of the budget states, currency kept |
-| `implementation_artifacts` | contracts and funded projects keyed by official id, with escalating status |
-| `artifact_evidence` | which passages name which artifact (the m:n graph) |
+| `documents` | ingested strategy documents: title, publisher, official URL |
+| `candidates` | the LLM's proposals, each with page, verbatim quote (`source_excerpt`), `excerpt_on_page` and `review_status` |
+| `commitments` | confirmed candidates. A tree via `parent_id`; each has an `asset_owner_jurisdiction` |
+| `evidence` | matched passages from official sources: URL, passage, organisations, places, dates, status hint, polarity, flags, procurement ids, parcels. One row per commitment and URL |
+| `links` | commitment ↔ evidence suggestions: score, the features behind it, reasons, suggested and final relationship. `review_status` starts `unreviewed` |
+| `budgets` | money quoted in a passage: raw wording, amount, currency, budget state, fiscal year |
+| `implementation_artifacts` | contracts and funded projects keyed by their official id, with a status that only escalates |
+| `artifact_evidence` | which passages name which artifact (many to many) |
+| `notes` | optional plain-English notes and AI suggestions per candidate or link. Written only by the owner login (`maintenance notes`), and never touches the review columns |
 
-**Deployment data** (managed by operators, never in the repository):
-
-| Table | What it holds |
-|---|---|
-| `official_sources` | the source registry: always-searched documents, the fetch allowlist hosts, and `jurisdiction` routing for asset owners |
-| `places` | the gazetteer: OSM streets/squares/parks and parcel numbers found in documents (`confirmed` set by a person) |
-
-**System and caches** (safe to rebuild):
+### Deployment data (managed by operators, never in the repository)
 
 | Table | What it holds |
 |---|---|
-| `jobs` | the durable queue: leases, heartbeats, attempts, backoff |
-| `pages` | fetched page text by URL |
-| `chunks` | passage embeddings per model, HNSW index, lemma `tsvector` |
-| `readiness_probe` | written and rolled back by `/readyz` |
+| `official_sources` | the source registry: URLs that are always searched, the allowlisted hosts, and `jurisdiction` routing for asset owners' own sites |
+| `places` | the gazetteer: OpenStreetMap streets, squares and parks, plus parcel numbers found in documents (`confirmed` false until a person checks) |
+| `language_profiles` | one JSON document per language code: word lists, patterns, glossary ([[Concepts]]) |
+
+### System and caches (safe to rebuild)
+
+| Table | What it holds |
+|---|---|
+| `jobs` | the durable queue: kind, payload, status, progress, result, leases, heartbeats, attempts, next try time |
+| `pages` | fetched page text by URL, fetched once |
+| `chunks` | passage text, embedding (`vector(1024)`, HNSW index), lemma text and full-text index, keyed per embedding model |
+| `readiness_probe` | written and rolled back by `GET /readyz` to prove the API can still write |
 
 ## Migrations
 
-SQL lives in `db/sql/` as numbered files, applied by Alembic
-(`db/alembic.ini`, revisions in `db/alembic/versions/`):
+The schema is a series of numbered SQL files in `db/sql/`, applied in order by **Alembic** (`db/alembic.ini`, revisions in `db/alembic/versions/`). Each revision runs one or more SQL files:
+
+| Revision | SQL | Adds |
+|---|---|---|
+| `0001_local_baseline` | 001-003, 005-008 | core tables, pgvector, jobs, source registry, hybrid search, "reviewed rows are final" |
+| `0002_worker_leases` | 009 | leases, uniqueness, worker grants and triggers |
+| `0003_accountability` | 010 | polarity, artifacts, five budget states, jurisdiction, gazetteer |
+| `0004_language_profiles` | 011 | language profiles in the database |
+| `0005_notes` | 012 | plain-English notes |
 
 ```sh
-PAPER_TRAIL_DATABASE_URL=postgresql://paper_trail:…@host/paper_trail \
+DATABASE_URL=postgresql://paper_trail:<password>@<host>/paper_trail \
   uv run alembic -c db/alembic.ini upgrade head
 ```
 
-Run with the owner login, never the API or worker login. Numbered files
-are immutable once released: a change is a new file plus a revision.
-Downgrades are refused on purpose; restore a tested backup instead.
-SQLite applies the same shape at startup (`repositories/sqlite/schema.py`).
+Rules:
 
-## Roles and the review wall
+- Run migrations with the **owner** login, never the API or worker login. Alembic reads `DATABASE_URL` from the environment only.
+- Released SQL files are **never edited**. A change is a new numbered file plus a new revision.
+- **Downgrades are refused on purpose**. Every `downgrade()` raises an error that says to restore a tested backup instead, because rolling back could weaken the review boundaries or drop audit evidence.
 
-| Login | Can | Cannot |
-|---|---|---|
-| owner | migrate, maintenance | (not used by services) |
-| `paper_trail_api` | read everything, record review decisions, set jurisdiction | (only reachable through the review-key-gated API) |
-| `paper_trail_worker` | insert candidates, evidence, links, budgets, artifacts, unconfirmed parcels; update caches and jobs | accept candidates or links, create commitments, change jurisdiction, confirm places, rewrite reviewed evidence or links |
+## Logins and the review wall
 
-Column-level grants and triggers enforce the worker column; the worker
-process also checks its role at startup.
+Three logins, three powers:
 
-## Integration check
+| Login | Used by | Can | Cannot |
+|---|---|---|---|
+| owner (`paper_trail`) | migrations, `maintenance` commands, scripts | everything | (never given to the running services) |
+| `paper_trail_api` | the API + workspace process | read everything, record review decisions, set jurisdiction (every change goes through the review-key check first) | write notes or language profiles, which it can only read |
+| `paper_trail_worker` | the job worker | insert documents, candidates, evidence, links, budgets, artifacts and unconfirmed places; update caches and jobs | accept candidates or links, create commitments, change jurisdiction, confirm places, rewrite reviewed evidence or links |
 
-Against an **empty, disposable** database only (it creates test roles with
-a public password):
+How the worker's limits are enforced:
 
-```sh
-PAPER_TRAIL_TEST_DATABASE_URL=postgresql://paper_trail:<pw>@localhost:55432/paper_trail \
-  uv run python scripts/ops/check_postgres.py
-```
+- **Column-level grants.** The worker may insert a candidate, but not its `review_status`; it may insert a link, but not its `review_status` or `relationship`. It has no insert right on `commitments` at all.
+- **Triggers.** An update by the worker to a link that's been reviewed, or to evidence with a reviewed link, raises an error.
+- **A startup check.** `python -m paper_trail.worker` refuses to start unless it's logged in as `paper_trail_worker` with no review capabilities, and with `PROCESS_ROLE=worker`.
 
-It runs the real migrations and checks role denials, reviewed-row
-protection, idempotent writes, vector replacement and the HNSW plan,
-concurrent job claims and dedupe, stale lease recovery, fencing, timeout
-retry, artifact escalation, regression flags and gazetteer permissions.
+The `paper_trail_api` and `paper_trail_worker` roles are created by `deploy/zakazserver/db/init-roles.sh` when the database volume is first created. The migrations grant their rights only if the roles exist, so a development database without them works fine.
 
-## Importing data
+## Checking the database layer
 
-`scripts/ops/migrate_local.py` moves a public record into an empty,
-migrated database. It is a dry run unless `--apply` is given, and writes a
-manifest with row counts and checksums (`--manifest`, required).
+Two levels of checks, both against **throwaway** databases only:
 
-Sources: `--source-sqlite PATH`, `--source-postgres` (staging database in
-`PAPER_TRAIL_SOURCE_DATABASE_URL`) or `--source-export DIR` (one JSONL file
-per table). The target is `PAPER_TRAIL_TARGET_DATABASE_URL`.
+- **The test suite** (`make test`) needs `TEST_DATABASE_URL` pointing at a disposable pgvector server with an owner login. It migrates one template database per run and clones a fresh database from it for every test. See [[Contributing]].
+- **The integration check** exercises the production rules end to end:
 
-What it guarantees:
+  ```sh
+  TEST_DATABASE_URL=postgresql://paper_trail:<pw>@localhost:55432/paper_trail \
+    uv run python scripts/ops/check_postgres.py
+  ```
 
-- Original ids, review decisions and sequences are preserved; every
-  imported table is re-read and compared by checksum, otherwise the import
-  rolls back.
-- It refuses a non-empty target and unknown source columns.
-- Accepted candidates with unverified receipts block the import for manual
-  reconciliation; unaccepted ones need `--quarantine-unverified`, which
-  keeps the exact rows in a private file.
-- `--merge-duplicate-commitments` folds commitments accepted more than
-  once for the same candidate into the lowest id: evidence per URL keeps
-  the lowest copy (copies must be identical), a decided link beats an
-  unreviewed one, and between decided links the lowest commitment id wins.
-  Copies that really differ stop the import.
-- Legacy budget kind `approved_allocation` becomes `initial_appropriation`.
-- Pages, chunks and jobs are caches and are rebuilt, not copied.
+  It runs the real migrations and checks, among other things: role denials, reviewed-row protection, idempotent writes, vector replacement and the HNSW plan, concurrent job claims and dedupe, stale lease recovery, lease fencing, timeout retry, artifact escalation, gazetteer permissions and a real `maintenance reset`.
 
-Freeze writes on the source for the final import, and keep the source
-documents next to the data backup.
+> [!WARNING]
+> `check_postgres.py` creates test roles with a public password. Never point it at a real database.
+
+## Next
+
+- Run the migrations in production: [[Deployment]].
+- Every setting and command: [[Reference]].

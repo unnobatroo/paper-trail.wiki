@@ -1,13 +1,26 @@
 ### Paper Trail
 
 - [[Home]]
-- [[How-It-Works]]
-- [[Accountability-Rules]]
+- [[Concepts]]
+
+**Tutorial**
+
+- [[Getting started|Getting-Started]]
+
+**How-to guides**
+
 - [[Reviewing]]
-- [[Running]]
 - [[Deployment]]
-- [[Models]]
-- [[Database]]
-- [[Reference]]
-- [[Project-Layout]]
 - [[Contributing]]
+
+**Explanation**
+
+- [[How it works|How-It-Works]]
+- [[Accountability rules|Accountability-Rules]]
+- [[Models]]
+
+**Reference**
+
+- [[Reference]]
+- [[Database]]
+- [[Project layout|Project-Layout]]
