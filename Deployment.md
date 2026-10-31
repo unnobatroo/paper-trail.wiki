@@ -168,9 +168,39 @@ Caddy (`caddy/Caddyfile`) takes care of the rest. It gets and renews certificate
 docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile
 ```
 
-### No domain yet? Use Tailscale Funnel
+### No port forwarding? Use a Cloudflare Tunnel
 
-Until DNS and port forwarding are sorted, you can get the app online without Caddy, and that's how the Józsefváros deployment runs right now. `expose.yml` publishes the app on the server's localhost only, and [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) puts HTTPS in front of it with a `https://<machine>.<tailnet>.ts.net` address:
+If your domain's DNS is on Cloudflare but you can't (or don't want to) open ports on your router, a [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) gets you a real domain anyway, and that's how the Józsefváros deployment runs right now at https://paper-trail.jismailov.com. The server opens an outgoing connection to Cloudflare, Cloudflare handles TLS on its side, and visitors' requests come back down that connection to the app. `expose.yml` publishes the app on the server's localhost only, so the tunnel is the one way in, and Caddy stays off.
+
+Setting it up takes one browser login and a few commands with the official `cloudflared` package:
+
+```sh
+cloudflared tunnel login                         # pick your domain in the browser
+cloudflared tunnel create paper-trail            # writes ~/.cloudflared/<id>.json
+cloudflared tunnel route dns paper-trail paper-trail.example.org
+```
+
+Then copy the credentials file to `/etc/cloudflared/`, write `/etc/cloudflared/config.yml` that sends your hostname to the app, and install it as a service that starts on boot:
+
+```yaml
+tunnel: <id>
+credentials-file: /etc/cloudflared/<id>.json
+ingress:
+  - hostname: paper-trail.example.org
+    service: http://localhost:8000
+  - service: http_status:404
+```
+
+```sh
+sudo cloudflared service install
+sudo systemctl restart cloudflared
+```
+
+The workspace's websocket goes through the tunnel without any extra settings. Like Funnel below, this route skips Caddy, so the same warning about headers and rate limits applies.
+
+### No domain at all? Use Tailscale Funnel
+
+If you don't have a domain yet, you can still get the app online without Caddy. `expose.yml` publishes the app on the server's localhost only, and [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) puts HTTPS in front of it with a `https://<machine>.<tailnet>.ts.net` address:
 
 ```sh
 cd deploy/zakazserver
