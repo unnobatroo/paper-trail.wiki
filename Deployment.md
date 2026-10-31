@@ -1,11 +1,10 @@
-This is the how-to guide for running Paper Trail in production on one self-hosted Linux server with one NVIDIA GPU. It's for operators comfortable with Docker Compose and a shell. Everything here is in the repository under `deploy/zakazserver/` (Compose file, Caddy, SearXNG, database init, backup and GPU-phase scripts) and `deploy/docker/` (the application image).
+This guide is about running Paper Trail for real, on one self-hosted Linux server with one NVIDIA GPU. It assumes you're comfortable with Docker Compose and a shell. Everything it mentions is in the repository: `deploy/zakazserver/` has the Compose file, Caddy, SearXNG, database init and the backup and GPU-phase scripts, and `deploy/docker/api.Dockerfile` builds both application images (the `api` and `worker` targets).
 
-**What you'll learn:** what runs where, how to configure and start the stack, how to load the deployment's data, how to switch the GPU between its two jobs, and how to back up, restore and maintain it.
-
-> [!NOTE]
-> Placeholders: `your-server` is the machine, `paper-trail.example.org` its public domain, `<...>` a value you choose. Never commit a filled-in `.env`.
+In the commands below, `your-server` stands for the machine, `paper-trail.example.org` for its public domain, and `<...>` for a value you choose. Whatever you do, never commit a filled-in `.env`.
 
 ## What runs where
+
+The whole stack is a handful of containers plus a model server on the host:
 
 ```mermaid
 flowchart LR
@@ -30,35 +29,33 @@ flowchart LR
 |---|---|---|---|
 | `caddy` | custom Caddy build with the rate-limit module | 192 MB | the only service with published ports |
 | `api` | `paper-trail-api:local` | 768 MB | API and workspace in one uvicorn process |
-| `worker` | `paper-trail-worker:local` | 4 GB | runs jobs; image adds Docling, huSpaCy and GLiNER |
+| `worker` | `paper-trail-worker:local` | 4 GB | runs jobs; its image adds Docling, huSpaCy and GLiNER on CPU-only PyTorch |
 | `db` | `pgvector/pgvector:pg16` | 2 GB | the only data store |
-| `searxng` | SearXNG, pinned by digest | 256 MB | `site:` searches, no third-party API key |
+| `searxng` | SearXNG, pinned by digest | 256 MB | `site:` searches without a third-party API key |
 | `backup` | `pgvector/pgvector:pg16` | 256 MB | daily dump loop |
-| `migrate` | the api image, profile `tools` | | owner login, runs Alembic and maintenance commands on demand |
+| `migrate` | the api image, profile `tools` | | owner login, runs Alembic and maintenance commands when you ask |
 
-Why it's shaped like this:
-
-- **One uvicorn worker.** The NiceGUI workspace keeps each browser tab's state in the process, over a websocket. Several processes would split that state. Slow work already runs in the `worker` container, so one API process is enough.
-- **The worker has no review powers.** It logs in as `paper_trail_worker` and gets an empty `REVIEW_KEY` ([[Database]]).
-- **Only Caddy is reachable.** The API, the database, search and the models stay on the Compose network or the host.
+A few choices here are deliberate. There's only one uvicorn worker because the NiceGUI workspace keeps each browser tab's state inside the process, over a websocket, and several processes would split that state up. That's fine, because slow work already runs in the `worker` container. The worker itself has no review powers at all: it logs in as `paper_trail_worker` and gets an empty `REVIEW_KEY` ([[Database]]). And only Caddy can be reached from outside. The API, the database, search and the models all stay on the Compose network or the host.
 
 ## 1. Prepare the host
 
-- Docker with Compose v2.
-- An NVIDIA driver and Goethe installed on the host (next step).
-- Only if you want GPU PDF parsing (`worker-gpu.yml`): the NVIDIA Container Toolkit, so `docker run --rm --gpus all ubuntu nvidia-smi` shows the GPU.
+The host needs Docker with Compose v2, an NVIDIA driver and Goethe, which the next step sets up. The containers don't use the GPU directly, since all GPU work goes through Goethe, so you don't need the NVIDIA Container Toolkit.
 
 ## 2. Set up the model server (Goethe)
 
-Every GPU model runs on the host behind [Goethe](https://github.com/meshapplied/goethe), an OpenAI-compatible gateway. [[Models]] explains the models and why there are phases. The containers reach the host as `goethe` (`extra_hosts: goethe:host-gateway`) at `https://goethe:8443/v1`.
+Every GPU model runs on the host behind [Goethe](https://github.com/meshapplied/goethe), an OpenAI-compatible gateway. [[Models]] explains the models and why there are "phases". The containers reach the host under the name `goethe` (via `extra_hosts: goethe:host-gateway`) at `https://goethe:8443/v1`.
 
-1. **Install** Goethe from its release installer, then install the models: `goethe install --model Qwen/Qwen3-Embedding-0.6B --yes`. A model folder placed in `~/.goethe/models/<org>__<name>` is registered with `goethe scan --yes`; that's how the bf16 reranker and the project's own LLM are added.
-2. **Create an API key** for the application:
-   ```sh
-   goethe key --create paper-trail --rpm 0 --raw
-   ```
-3. **Make the gateway reachable from containers but not from your network.** Bind it to the Docker bridge address, allowlist the Docker networks, and let the firewall allow only those networks to reach the gateway port.
-4. **Give it a usable certificate.** The application verifies HTTPS to the model server using the certificate in `GOETHE_CERT` (mounted into the containers as `MODEL_CA_BUNDLE`, which applies to model calls only). The certificate must name the hosts clients use (`goethe`, `localhost`); if Goethe's generated one has no subject alternative names, replace `~/.goethe/nginx/certs/server.crt` and `server.key` with a self-signed pair that does.
+Start by installing Goethe from its release installer, then add the models with something like `goethe install --model Qwen/Qwen3-Embedding-0.6B --yes`. Models that aren't in a registry, like the bf16 reranker and the project's own LLM, go into `~/.goethe/models/<org>__<name>`, and `goethe scan --yes` registers them.
+
+Next, create an API key for the app:
+
+```sh
+goethe key --create paper-trail --rpm 0 --raw
+```
+
+The gateway should be reachable from the containers but not from your network. Bind it to the Docker bridge address, allowlist the Docker networks, and have the firewall only let those networks reach the gateway port.
+
+Finally, it needs a usable certificate. The app verifies HTTPS to the model server against the certificate in `GOETHE_CERT`, which gets mounted into the containers as `MODEL_CA_BUNDLE` and only applies to model calls. That certificate has to name the hosts clients actually use (`goethe` and `localhost`). If the one Goethe generated has no subject alternative names, replace `~/.goethe/nginx/certs/server.crt` and `server.key` with a self-signed pair that does.
 
 ## 3. Configure
 
@@ -67,26 +64,28 @@ cd deploy/zakazserver
 cp .env.example .env && chmod 600 .env
 ```
 
+Then fill in `.env`:
+
 | Variable | What to put |
 |---|---|
 | `DB_PASSWORD` | owner password (migrations, maintenance, backups) |
 | `API_DB_PASSWORD` | password of `paper_trail_api` |
 | `WORKER_DB_PASSWORD` | password of `paper_trail_worker` |
-| `REVIEW_KEY` | the shared review key, at least 32 characters (production refuses less) |
+| `REVIEW_KEY` | the shared review key, at least 32 characters (production refuses anything shorter) |
 | `SEARXNG_SECRET` | SearXNG's secret |
 | `ACME_EMAIL` | email for Let's Encrypt |
 | `DOMAIN` | the public domain, e.g. `paper-trail.example.org` |
-| `ALLOWED_DOMAINS` | normally empty; sources belong in the registry (below) |
+| `ALLOWED_DOMAINS` | normally empty, because sources belong in the registry (below) |
 | `BACKUP_DIR` | absolute host path for backups, e.g. `/srv/paper-trail/backups` |
 | `HUSPACY_MODEL_URL` | already set: huSpaCy 3.8.1 pinned to an immutable Hugging Face revision and SHA-256, checked during the build |
 | `GOETHE_API_KEY` | the key from step 2 |
 | `GOETHE_CERT` | absolute path of Goethe's certificate on the host |
 
-Generate each secret separately, e.g. `openssl rand -hex 32` (hex avoids URL-quoting problems). The application settings themselves (models, search, parser...) are fixed in `docker-compose.yml`; [[Reference]] lists them all.
+Generate each secret separately, for example with `openssl rand -hex 32` (hex avoids URL-quoting headaches). The app's own settings (models, search, parser and so on) are fixed in `docker-compose.yml`, and [[Reference]] lists all of them.
 
 > [!WARNING]
-> The database passwords are only read when the database volume is first created. Changing `.env` later does **not** change them. To rotate one:
-> `docker compose exec db psql -U paper_trail -c "ALTER ROLE paper_trail_api PASSWORD '...'"` (same for `paper_trail_worker`), then update `.env`.
+> The database passwords are only read when the database volume is first created, so changing `.env` later does **not** change them. To rotate one, run
+> `docker compose exec db psql -U paper_trail -c "ALTER ROLE paper_trail_api PASSWORD '...'"` (and the same for `paper_trail_worker`), then update `.env`.
 
 ## 4. First start
 
@@ -98,11 +97,9 @@ docker compose --profile tools run --rm migrate     # alembic upgrade head, as t
 docker compose up -d api searxng backup worker caddy
 ```
 
-### Load the deployment's data
+The stack is up now, but it doesn't know anything about your municipality yet. That knowledge is deployment data, and it lives in the database rather than the repository. You load all of it through `migrate`, because that's the service with the owner login.
 
-Deployment data lives in the database, never in the repository. All of these run through `migrate`, which has the owner login.
-
-**The language profile.** The image doesn't contain the test fixtures, so mount the profile file:
+Start with the language profile. The image doesn't include the test fixtures, so mount the profile file in:
 
 ```sh
 docker compose --profile tools run --rm \
@@ -110,7 +107,7 @@ docker compose --profile tools run --rm \
   migrate python -m paper_trail.maintenance profile import /profiles/hu.json
 ```
 
-**The source registry.** The municipality's own sites are searched for every commitment. Add `--jurisdiction` for an asset owner's sites ([[Accountability-Rules]]):
+Then fill the source registry. The municipality's own sites get searched for every commitment, and you add `--jurisdiction` for sites that belong to an asset owner ([[Accountability-Rules]]):
 
 ```sh
 docker compose --profile tools run --rm migrate python -m paper_trail.maintenance \
@@ -120,24 +117,24 @@ docker compose --profile tools run --rm migrate python -m paper_trail.maintenanc
   --jurisdiction public_utility_water
 ```
 
-**The gazetteer.** Streets, squares and parks from OpenStreetMap (needs internet):
+The gazetteer comes next. It pulls streets, squares and parks from OpenStreetMap, so this one needs internet access:
 
 ```sh
 docker compose --profile tools run --rm migrate python scripts/ops/seed_gazetteer.py "VIII. kerület" --admin-level 9
 ```
 
-**Strategy PDFs.** The *Ingest* dialog lists files in `/app/data/source_documents/` on the shared `documents` volume:
+Last are the strategy PDFs. The *Ingest* dialog lists files in `/app/data/source_documents/` on the shared `documents` volume, so copy them there:
 
 ```sh
 docker compose exec api mkdir -p /app/data/source_documents
 docker compose cp strategy.pdf api:/app/data/source_documents/
 ```
 
-Then open `https://paper-trail.example.org`, enter the review key and ingest ([[Reviewing]]).
+Now open `https://paper-trail.example.org`, enter the review key and ingest your first strategy ([[Reviewing]]).
 
 ## 5. Switch GPU phases
 
-On an 8 GB GPU the LLM can't sit next to the retrieval models, so the GPU runs one phase at a time. Switch on the host:
+On an 8 GB GPU the LLM can't sit next to the retrieval models, so the GPU runs one "phase" at a time and you switch between them on the host:
 
 ```sh
 deploy/zakazserver/goethe-phase.sh extraction   # the LLM (~5 GB): for ingest and notes
@@ -145,7 +142,7 @@ deploy/zakazserver/goethe-phase.sh retrieval    # embeddings + reranker (~3.5 GB
 deploy/zakazserver/goethe-phase.sh status
 ```
 
-A safe switch:
+The safe way to switch is to stop the worker first, so no job is halfway through when its model disappears:
 
 ```sh
 docker compose stop worker
@@ -157,37 +154,23 @@ deploy/zakazserver/goethe-phase.sh retrieval
 docker compose start worker
 ```
 
-Retrieval is the resting phase, since evidence searches are the everyday work. A job that needs a model that isn't loaded fails with the model server's error; start it again after switching. The model ids can be overridden with `EMBED_ID`, `RERANK_ID` and `LLM_ID`.
+Retrieval is the resting phase, since evidence searches are the everyday work. A job that needs a model that isn't loaded fails with the model server's error, so switch phases and start the job again. You can override the model ids each phase loads with `EMBED_ID`, `RERANK_ID` and `LLM_ID`.
 
-**GPU PDF parsing.** Docling runs on the CPU by default. `worker-gpu.yml` gives the worker the GPU and sets `PARSER_DEVICE=cuda`. Only use it when Goethe has nothing loaded:
+PDF parsing doesn't take part in any of this. Docling runs on the worker's CPU, and the worker image ships CPU-only PyTorch to keep it a reasonable size (about 4 GB).
 
-```sh
-docker compose -f docker-compose.yml -f worker-gpu.yml up -d worker
-```
+## 6. The edge: DNS, ports and TLS
 
-## 6. The edge: DNS, ports, TLS
+To put the stack on a real domain, point an A record (and an AAAA record if you like) for the domain at the server's public address, and forward TCP 80, TCP 443 and UDP 443 (for HTTP/3) to the server. Check Docker's own firewall chains as well as your host firewall, because only Caddy should be reachable from outside.
 
-- Point an A (and optionally AAAA) record for your domain at the server's public address.
-- Forward TCP 80, TCP 443 and UDP 443 (HTTP/3) to the server.
-- Check Docker's own firewall chains as well as your host firewall: only Caddy may be reachable from outside.
-
-Caddy (`caddy/Caddyfile`):
-
-- obtains and renews certificates automatically, and serves HTTP/1.1, HTTP/2 and HTTP/3;
-- adds security headers (HSTS, `nosniff`, `DENY` framing, a strict referrer policy) and hides its `Server` header;
-- for `/api/*`, `/healthz` and `/readyz`: caps request bodies at 25 MB and rate-limits to 120 requests per minute per client address;
-- proxies everything else to the workspace, websocket included;
-- deletes the `X-Review-Key` header from its access logs.
-
-Validate a changed Caddyfile:
+Caddy (`caddy/Caddyfile`) takes care of the rest. It gets and renews certificates automatically and serves HTTP/1.1, HTTP/2 and HTTP/3. It adds security headers (HSTS, `nosniff`, `DENY` framing and a strict referrer policy) and hides its own `Server` header. For `/api/*`, `/healthz` and `/readyz`, it caps request bodies at 25 MB and rate-limits each client address to 120 requests a minute. Everything else is proxied to the workspace, websocket included, and the `X-Review-Key` header is scrubbed from its access logs. After changing the Caddyfile, validate it with:
 
 ```sh
 docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile
 ```
 
-### No domain yet? Tailscale Funnel
+### No domain yet? Use Tailscale Funnel
 
-Until DNS and port forwarding are in place, you can put the app online without Caddy. `expose.yml` publishes the app on the server's **localhost only**, and [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) puts HTTPS in front of it with a `https://<machine>.<tailnet>.ts.net` address:
+Until DNS and port forwarding are sorted, you can get the app online without Caddy, and that's how the Józsefváros deployment runs right now. `expose.yml` publishes the app on the server's localhost only, and [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) puts HTTPS in front of it with a `https://<machine>.<tailnet>.ts.net` address:
 
 ```sh
 cd deploy/zakazserver
@@ -197,17 +180,19 @@ sudo tailscale funnel --bg 8000                      # first run prints a link t
 sudo tailscale funnel --bg 8000 off                  # take it offline again
 ```
 
+`tailscale funnel status` shows whether it's currently on and which address it's serving.
+
 > [!WARNING]
-> This path skips Caddy, so there are no extra security headers and no `/api` rate limit. Writes still need the review key. Switch to Caddy once the domain is ready: drop `expose.yml` from `COMPOSE_FILE` and start the `caddy` service.
+> This route skips Caddy, which means no extra security headers and no `/api` rate limit. Writes still need the review key. Once the domain is ready, switch over by dropping `expose.yml` from `COMPOSE_FILE` and starting the `caddy` service.
 
 ## 7. Backups and restore
 
-The `backup` service writes one timestamped directory per day to `BACKUP_DIR`: a PostgreSQL custom-format dump, the roles (`pg_dumpall --globals-only`), an archive of the documents volume, and SHA-256 checksums. It keeps seven days. A run in progress is named `.pending-<stamp>` until it completes.
+The `backup` service writes one timestamped folder a day into `BACKUP_DIR`. Each one holds a PostgreSQL custom-format dump, the roles (`pg_dumpall --globals-only`), an archive of the documents volume and SHA-256 checksums. It keeps seven days, and a run that's still going is named `.pending-<stamp>` until it finishes.
 
 > [!WARNING]
-> The role dump contains password hashes: restrict the backup directory and encrypt copies that leave the host. A backup on the same disk is not disaster recovery; copy completed snapshots off the host daily.
+> The role dump contains password hashes, so lock down the backup folder and encrypt any copy that leaves the host. A backup on the same disk isn't disaster recovery either, so copy finished snapshots off the host every day.
 
-Take a consistent snapshot (for example before a migration) and prove it restores:
+Before anything risky, like a migration, take a consistent snapshot and prove that it restores:
 
 ```sh
 docker compose stop worker
@@ -216,9 +201,9 @@ deploy/zakazserver/restore-check.sh /srv/paper-trail/backups/<stamp>
 docker compose start worker
 ```
 
-`restore-check.sh` verifies the checksums and the archive, restores into a throwaway Postgres container with no network, counts commitments and links, and removes the container and its volume. It never touches the live database.
+`restore-check.sh` verifies the checksums and the archive, restores into a throwaway Postgres container with no network, counts commitments and links, and then removes the container and its volume. It never touches the live database.
 
-## 8. Day-to-day operations
+## 8. Day to day
 
 All maintenance runs through `migrate`:
 
@@ -230,9 +215,9 @@ docker compose --profile tools run --rm migrate python -m paper_trail.maintenanc
 docker compose --profile tools run --rm migrate python -m paper_trail.maintenance notes generate # needs the extraction phase
 ```
 
-See [[Reviewing]] for what `reset` keeps, and [[Reference]] for every command.
+[[Reviewing]] explains what `reset` keeps, and [[Reference]] has every command.
 
-**Upgrading:**
+Upgrading follows the same pattern as the restore check: stop the worker, back up, migrate, then bring everything back.
 
 ```sh
 git pull
@@ -243,22 +228,19 @@ docker compose --profile tools run --rm migrate
 docker compose up -d
 ```
 
-**Health.** `GET /healthz` answers as long as the process runs. `GET /readyz` performs a database write in a rolled-back transaction and answers `503` if it can't; the `api` container's health check uses it, and Caddy waits for it.
+To check health, use `GET /healthz`, which answers as long as the process is running. `GET /readyz` goes further and does a database write inside a rolled-back transaction, answering `503` if it can't. The `api` container's health check uses it, and Caddy waits for it.
 
-**Workspace sessions.** The per-browser storage (saved review key, language choice) lives in `/app/data/.nicegui` on the `documents` volume, so it survives restarts. Its cookie is signed with a secret derived from `REVIEW_KEY`, so after rotating the key every reviewer starts a fresh session and enters the new key once.
+Reviewers' per-browser storage (their saved review key and language choice) lives in `/app/data/.nicegui` on the `documents` volume, so it survives restarts. Its cookie is signed with a secret derived from `REVIEW_KEY`, so when you rotate the key every reviewer starts a fresh session and has to enter the new key once.
 
 ## Before going public
 
-- [ ] `make check` green, and `scripts/ops/check_postgres.py` green against a throwaway database ([[Database]])
-- [ ] the extraction evaluation run for the model you deploy ([[Models]])
-- [ ] a real restore done with `restore-check.sh`
-- [ ] a change without the review key is refused
-- [ ] the database, API port, SearXNG and Goethe are unreachable from outside
+Run through this list before you share the URL:
+
+- [ ] `make check` passes, and so does `scripts/ops/check_postgres.py` against a throwaway database ([[Database]])
+- [ ] the extraction evaluation has been run for the model you're deploying ([[Models]])
+- [ ] a real restore has been done with `restore-check.sh`
+- [ ] a change without the review key gets refused
+- [ ] the database, the API port, SearXNG and Goethe can't be reached from outside
 - [ ] TLS works on the public domain
 
-Keep the last dumps and source files for rollback.
-
-## Next
-
-- Every setting the Compose file sets: [[Reference]].
-- The models and phases explained: [[Models]].
+Keep the last few dumps and source files around so you can roll back. [[Reference]] lists every setting the Compose file sets, and [[Models]] explains the models and phases in more depth.

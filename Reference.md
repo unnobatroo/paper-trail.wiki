@@ -1,8 +1,8 @@
-This is the look-up page: every setting, command, script, API endpoint and keyboard shortcut, in tables. It's for developers and operators who already know what they're looking for. For the *why*, follow the links to the explanation pages. The database schema is on [[Database]]. A running instance also serves interactive API docs at `/docs`.
+This is the page to come to when you already know what you're looking for. It lists every setting, command, script, API endpoint and keyboard shortcut in tables, and links out to the explanation pages whenever there's a why behind something. The database schema has its own page, [[Database]], and any running instance also serves interactive API docs at `/docs`.
 
 ## Settings
 
-Settings are environment variables, or lines in a gitignored `.env` file in the repository root (environment variables win). They're defined in `src/paper_trail/settings.py`. Production values come from `deploy/zakazserver/docker-compose.yml`; a dash means production uses the default.
+Settings are environment variables, or lines in a gitignored `.env` file in the repository root, and if both set the same thing, the environment variable wins. They're all defined in `src/paper_trail/settings.py`. The production values come from `deploy/zakazserver/docker-compose.yml`, and a dash in the Production column means production just uses the default.
 
 ### Runtime
 
@@ -24,7 +24,7 @@ Settings are environment variables, or lines in a gitignored `.env` file in the 
 | `SOURCE_LANGUAGE` | `hu` | - | code of the language profile to load from the database |
 | `BASELINE_YEAR` | guessed | - | strategy year; evidence published earlier can only be background. Unset: the earliest `/YYYY/MM/` in a document URL |
 | `PARSER` | `pypdf` | `docling` | PDF reader. `docling` adds layout, tables and OCR (needs the `parsing` extra); pypdf stays the fallback |
-| `PARSER_DEVICE` | `cpu` | `cpu` | `cuda` runs Docling on the GPU (`worker-gpu.yml`) |
+| `PARSER_DEVICE` | `cpu` | `cpu` | `cuda` runs Docling on the GPU. That needs a CUDA build of PyTorch, which the worker image doesn't ship, so it's only useful in a local setup |
 | `NLP` | `rules` | `huspacy` | `huspacy` adds Hungarian lemmas for keyword search and passage entities (needs the `hungarian` extra and the model wheel). `rules` uses Postgres full-text search with the profile's text config |
 | `NER` | `none` | `gliner` | `gliner`: GLiNER finds organisations, places and dates (needs `uv sync --extra ner`, the worker image has it). `none`: only bare years |
 | `MAX_DOC_CHARS` | `4000000` | - | emergency size limit per fetched document; longer text is cut and a warning shown |
@@ -71,7 +71,7 @@ Settings are environment variables, or lines in a gitignored `.env` file in the 
 | `EMBED_ID`, `RERANK_ID`, `LLM_ID` | `goethe-phase.sh` | override the model ids each phase loads |
 | `HF_HOME`, `XDG_CACHE_HOME`, `OMP_NUM_THREADS`, `TOKENIZERS_PARALLELISM` | Compose | library cache locations and CPU thread limits |
 
-The deployment's own `.env` (passwords, domain, Goethe key...) is listed on [[Deployment]].
+The deployment's own `.env` (passwords, domain, Goethe key and so on) is covered on [[Deployment]].
 
 ## Make targets
 
@@ -84,11 +84,11 @@ The deployment's own `.env` (passwords, domain, Goethe key...) is listed on [[De
 | `make fmt` | run the pre-commit fixers |
 | `make clean` | remove `.pytest_cache`, `.ruff_cache`, `.nicegui` |
 
-Optional dependency groups: `uv sync --extra parsing` (Docling), `--extra hungarian` (spaCy for huSpaCy), `--extra ner` (GLiNER).
+A few features need optional dependency groups: `uv sync --extra parsing` for Docling, `--extra hungarian` for spaCy (which huSpaCy needs), and `--extra ner` for GLiNER.
 
 ## Maintenance CLI
 
-`python -m paper_trail.maintenance --help` lists everything. `reset`, `rerun` and `source` read `DATABASE_URL` from the **environment only** (not `.env`) and need the owner login; `profile` and `notes` use the normal settings.
+`python -m paper_trail.maintenance --help` lists everything. One gotcha: `reset`, `rerun` and `source` read `DATABASE_URL` from the environment only, not from `.env`, and they need the owner login. `profile` and `notes` use the normal settings.
 
 | Command | What it does |
 |---|---|
@@ -105,7 +105,7 @@ Optional dependency groups: `uv sync --extra parsing` (Docling), `--extra hungar
 | `notes import FILE` | load notes from a JSONL file, one note per line (all lines validated first) |
 | `notes generate [--links] [--redo] [--limit N]` | have the LLM write notes for unreviewed candidates (and links with `--links`); needs the extraction phase |
 
-The job worker itself: `python -m paper_trail.worker` (needs `PROCESS_ROLE=worker` and the `paper_trail_worker` login).
+The job worker itself starts with `python -m paper_trail.worker`, and it needs `PROCESS_ROLE=worker` and the `paper_trail_worker` login.
 
 ## Scripts
 
@@ -126,7 +126,7 @@ The job worker itself: `python -m paper_trail.worker` (needs `PROCESS_ROLE=worke
 
 ## REST API
 
-Reads and decisions answer immediately. Ingest and evidence search answer `202` with a job; poll `GET /api/jobs/{id}` until its `status` is `done` or `failed`. **Key** means the endpoint needs the `X-Review-Key` header when `REVIEW_KEY` is set (`403` without it).
+Reads and decisions answer straight away. Ingest and evidence search take longer, so they answer `202` with a job, and you poll `GET /api/jobs/{id}` until its `status` is `done` or `failed`. A ✓ in the Key column means the endpoint needs the `X-Review-Key` header whenever `REVIEW_KEY` is set, and you get `403` without it.
 
 | Endpoint | Key | What it does |
 |---|---|---|
@@ -154,7 +154,7 @@ Reads and decisions answer immediately. Ingest and evidence search answer `202` 
 
 Relationship values: `direct_implementation`, `supporting`, `budget`, `related_but_indirect`, `probably_unrelated`.
 
-Every response carries an `X-Request-ID` header, and every request is logged as one JSON line with its id, path, status and duration.
+Every response carries an `X-Request-ID` header, and every request gets logged as one JSON line with that id, the path, the status and the duration, so you can match a complaint to a log line.
 
 ## Keyboard shortcuts
 
@@ -167,9 +167,4 @@ Every response carries an `X-Request-ID` header, and every request is logged as 
 | `s` | find evidence (in *To search*) |
 | `/` | focus the search box |
 
-Details on [[Reviewing]].
-
-## Next
-
-- Where these settings live in production: [[Deployment]].
-- The tables behind the endpoints: [[Database]].
+[[Reviewing]] explains what each of these does in context. For where the settings live in production, see [[Deployment]], and for the tables behind the endpoints, see [[Database]].

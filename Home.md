@@ -1,16 +1,10 @@
-This is the front door of the Paper Trail wiki. It explains, in about five minutes, what the project does, why it exists and where to go next. You don't need to know anything about climate policy, machine learning or databases to read it.
+Cities publish climate strategies, which are long PDFs full of promises. A Budapest district might write *"Fák ültetése a kerületben"* ("planting trees in the district") or *"2030-ig 40%-kal csökkentjük a kibocsátást"* ("we'll cut emissions by 40% by 2030"). A few years later somebody asks the obvious question, did they actually do it, and it turns out nobody can answer quickly. The answer is spread over annual reports, procurement notices, budget decrees and final accounts on a dozen official websites. Checking one promise can eat an afternoon, a strategy has hundreds of them, and so in practice nobody checks.
 
-## The question
+Paper Trail does that digging for you, but it never makes the call. It reads the strategy and pulls out each promise along with the exact sentence it came from. Then it searches the official websites of whoever actually owns the thing (the district, the city, the water utility and so on) and lines up whatever it finds for a person to judge. When it finds nothing, it says so out loud, because in accountability work a missing paper trail is often the actual story.
 
-Cities and districts publish **climate strategies**: long PDF documents full of promises. A Hungarian district might write *"Fák ültetése a kerületben"* ("planting trees in the district") or *"2030-ig 40%-kal csökkentjük a kibocsátást"* ("we cut emissions by 40% by 2030").
+The first deployment follows Józsefváros, Budapest's District VIII. The code isn't tied to it, though. Everything specific to a language or a country lives in the database, so pointing Paper Trail at another city is mostly a data job.
 
-A few years later, a simple question is surprisingly hard to answer: **did they actually do it?** The answer is scattered across annual reports, procurement notices, budget decrees and final accounts on a dozen official websites. Checking one promise can take an afternoon, and a strategy can contain hundreds. So mostly nobody checks.
-
-**Paper Trail does the digging, and a person makes every call.** It reads the strategy, pulls out each promise together with the exact sentence it came from, searches the official websites of whoever owns the thing (the district, the city, the water utility...), and lines up the evidence for a human to judge. When nothing turns up, it says so: in accountability work, a missing paper trail *is* the finding.
-
-The first deployment follows Józsefváros, Budapest District VIII. The code itself is general: language and country rules live in the database, not in the source code.
-
-## The 60-second picture
+## The whole thing in one picture
 
 ```mermaid
 flowchart LR
@@ -24,45 +18,18 @@ flowchart LR
     Q2 -- "nothing found" --> GAP["Gap<br/>shown openly"]
 ```
 
-Two things in this picture matter more than anything else:
+The diamonds are people, and if you remember one thing from this page, make it that. The software suggests what might be a promise and which document might prove it was kept, but a person clicks every time. The other thing to notice is that every arrow keeps its receipt. A promise always points back to a page and an exact quote in the strategy, and a piece of evidence always points to a URL and the passage on that page, so anyone can go and check for themselves.
 
-1. **The diamonds are people.** The software never decides by itself whether something is a promise, or whether a document proves the promise was kept. It suggests; a person clicks.
-2. **Every arrow keeps its receipt.** A promise always points back to a page and an exact quote in the strategy. A piece of evidence always points to a URL and the passage on that page.
+The "a person clicks" part isn't just a habit, either. It's enforced twice, once in the code and once in the database's permissions, so even a buggy background worker can't sneak something onto the record. [[Accountability-Rules]] explains how that works.
 
-> [!IMPORTANT]
-> Nothing enters the public record without a human click. This is enforced in the code *and* in the database's permissions. See [[Accountability-Rules]].
+## Where to go from here
 
-## Who this is for
+That depends on why you're here. If you're a journalist or researcher wondering what the tool can and can't tell you, read [[Concepts]] and then [[How-It-Works]]. If you're a volunteer reviewer who'll be confirming promises and judging evidence, [[Reviewing]] is your page. Developers new to the project usually want [[Getting-Started]], which gets it running on a laptop in about half an hour, and then [[Project-Layout]]. If you're putting it on your own server, read [[Deployment]] and keep [[Reference]] open next to it. And if you mostly care about the AI side, [[Models]] covers which model does what and how well it does it.
 
-| You are... | You probably want to... | Start with |
-|---|---|---|
-| A journalist or researcher | understand what the tool can and can't tell you | [[Concepts]], then [[How-It-Works]] |
-| A volunteer reviewer | confirm promises and judge evidence in the workspace | [[Reviewing]] |
-| A developer new to the project | run it on your laptop and poke around | [[Getting-Started]], then [[Project-Layout]] |
-| An operator | run it on your own server | [[Deployment]], then [[Reference]] |
-| Curious about the AI parts | see which models do what, and how well | [[Models]] |
+The sidebar groups the pages by the kind of question they answer. There's one tutorial that teaches by doing, a few how-to guides for specific jobs, some explanation pages about why things are built the way they are, and a few reference pages for looking things up.
 
-## How this wiki is organised
+## Quick facts
 
-The pages follow the [Diátaxis](https://diataxis.fr/) idea that different questions need different kinds of pages:
+Paper Trail is a Python web app. A FastAPI REST API and a NiceGUI review workspace run together in one process on port 8000, and anything slow, like reading a PDF or searching for evidence, runs as a background job. All the data lives in PostgreSQL with the pgvector extension, and there's no other store. Every model is self-hosted behind one OpenAI-compatible endpoint (in production that's Goethe on a GPU server), so you don't need a paid AI service. The code is GPL-3.0 and lives at [unnobatroo/paper-trail](https://github.com/unnobatroo/paper-trail).
 
-| Kind | Answers | Pages |
-|---|---|---|
-| **Tutorial** | "teach me by doing" | [[Getting-Started]] |
-| **How-to guides** | "how do I do X?" | [[Reviewing]], [[Deployment]], [[Contributing]] |
-| **Explanation** | "why is it like this?" | [[Concepts]], [[How-It-Works]], [[Accountability-Rules]], [[Models]] |
-| **Reference** | "what exactly is Y?" | [[Reference]], [[Database]], [[Project-Layout]] |
-
-The sidebar groups the pages the same way.
-
-## Facts at a glance
-
-- **What it is:** a Python web app. A FastAPI REST API and a NiceGUI review workspace run in one process on port 8000. Slow work (reading PDFs, searching for evidence) runs as background jobs.
-- **Storage:** PostgreSQL with the pgvector extension. Nothing else.
-- **Models:** all self-hosted behind one OpenAI-compatible endpoint (in production, Goethe on a GPU server). No paid AI service is needed.
-- **License:** GPL-3.0. Repository: [unnobatroo/paper-trail](https://github.com/unnobatroo/paper-trail).
-
-## Next
-
-- New here? Read [[Concepts]]: every term in this wiki, explained with an example.
-- Want to see it run? Go to [[Getting-Started]].
+If this is your first visit, head to [[Concepts]] next. It explains every term the rest of the wiki uses, so the other pages will read a lot easier afterwards.
