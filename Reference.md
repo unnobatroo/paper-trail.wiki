@@ -23,8 +23,7 @@ Settings are environment variables, or lines in a gitignored `.env` file in the 
 | `DOCUMENT_DIR` | `data/source_documents` | - | folder the *Ingest* dialog lists PDFs from; Docling writes parsed output to `parsed/` inside it |
 | `SOURCE_LANGUAGE` | `hu` | - | code of the language profile to load from the database |
 | `BASELINE_YEAR` | guessed | - | strategy year; evidence published earlier can only be background. Unset: the earliest `/YYYY/MM/` in a document URL |
-| `PARSER` | `pypdf` | `docling` | PDF reader. `docling` adds layout, tables and OCR (needs the `parsing` extra); pypdf stays the fallback |
-| `PARSER_DEVICE` | `cpu` | `cpu` | `cuda` runs Docling on the GPU. That needs a CUDA build of PyTorch, which the worker image doesn't ship, so it's only useful in a local setup |
+| `PARSER` | `pypdf` | `docling` | PDF reader. `docling` adds layout, tables and OCR on the CPU (needs the `parsing` extra); pypdf stays the fallback |
 | `NLP` | `rules` | `huspacy` | `huspacy` adds Hungarian lemmas for keyword search and passage entities (needs the `hungarian` extra and the model wheel). `rules` uses Postgres full-text search with the profile's text config |
 | `NER` | `none` | `gliner` | `gliner`: GLiNER finds organisations, places and dates (needs `uv sync --extra ner`, the worker image has it). `none`: only bare years |
 | `MAX_DOC_CHARS` | `4000000` | - | emergency size limit per fetched document; longer text is cut and a warning shown |
