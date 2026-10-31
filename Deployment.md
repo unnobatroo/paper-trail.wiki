@@ -185,6 +185,21 @@ Validate a changed Caddyfile:
 docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile
 ```
 
+### No domain yet? Tailscale Funnel
+
+Until DNS and port forwarding are in place, you can put the app online without Caddy. `expose.yml` publishes the app on the server's **localhost only**, and [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) puts HTTPS in front of it with a `https://<machine>.<tailnet>.ts.net` address:
+
+```sh
+cd deploy/zakazserver
+export COMPOSE_FILE=docker-compose.yml:expose.yml   # keep this for every compose command
+docker compose up -d api worker searxng backup       # caddy stays off
+sudo tailscale funnel --bg 8000                      # first run prints a link to enable Funnel
+sudo tailscale funnel --bg 8000 off                  # take it offline again
+```
+
+> [!WARNING]
+> This path skips Caddy, so there are no extra security headers and no `/api` rate limit. Writes still need the review key. Switch to Caddy once the domain is ready: drop `expose.yml` from `COMPOSE_FILE` and start the `caddy` service.
+
 ## 7. Backups and restore
 
 The `backup` service writes one timestamped directory per day to `BACKUP_DIR`: a PostgreSQL custom-format dump, the roles (`pg_dumpall --globals-only`), an archive of the documents volume, and SHA-256 checksums. It keeps seven days. A run in progress is named `.pending-<stamp>` until it completes.

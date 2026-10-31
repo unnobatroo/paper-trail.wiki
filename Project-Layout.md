@@ -10,7 +10,9 @@ flowchart TD
     API --> SVC["services/<br/>ingestion, evidence, review, trail"]
     SVC --> ML["ml/<br/>models, extraction, audit rules"]
     SVC --> SRC["sources/<br/>fetch, parse, chunk, search"]
-    SVC --> REPO["repositories/<br/>Postgres store, index, queue"]
+    SVC --> REPO["repositories/<br/>Postgres store, index"]
+    API --> JOBS["jobs/<br/>job record, runners, queue"]
+    JOBS --> REPO
     REPO --> SRC
     ML --> DOM["domain/<br/>models and enums, no I/O"]
     SRC --> DOM
@@ -44,7 +46,6 @@ src/paper_trail/
   api/                REST API (FastAPI)
     app.py            app factory, request logging, CORS, routers
     deps.py           one AppState per process, the review-key check, job handlers
-    jobs.py           in-process job runner for development (JOB_MODE=internal)
     schemas.py        request bodies and joined response views
     routers/          meta, documents, candidates, commitments, links, trail, jobs, translate
   services/           the pipeline's steps
@@ -77,9 +78,12 @@ src/paper_trail/
   repositories/       the database
     store.py          records: documents, candidates, commitments, evidence, links, money...
     mapping.py        database rows -> domain models
-    postgres/         connection, page/vector index with hybrid search, the job queue
-  domain/             models.py, enums.py, jobs.py: plain data, no I/O
-  infrastructure/     settings.py: every setting ([[Reference]])
+    index.py          pages, passages and their vectors, hybrid search
+    db.py             a plain one-off connection (maintenance, worker role check)
+  jobs/               slow work: the job record, the in-process runner (dev, JOB_MODE=internal)
+                      in local.py, the Postgres queue and worker loop (prod) in postgres.py
+  domain/             models.py, enums.py: plain data, no I/O
+  settings.py         every setting ([[Reference]])
   bootstrap.py        wires one AppState from settings
   worker.py           the production job worker
   maintenance.py      reset, rerun, source registry, profiles, notes
@@ -93,10 +97,9 @@ scripts/
   ops/                Postgres integration check, gazetteer seeding
   ml/                 extraction evaluation, gold check, retrieval benchmark,
                       finetune/ (dataset, LoRA job), quantize/ (calibration, AWQ job)
-tests/                mirrors src/: api, infrastructure, ml, repositories, scripts,
-                      services, sources, ui. fixtures/ holds synthetic data and the
-                      example language profiles (hu.json, en.json)
-skills/               agent tooling, not part of the app
+tests/                mirrors src/: api, jobs, ml, repositories, scripts, services,
+                      sources, ui, plus test_settings.py. fixtures/ holds synthetic data
+                      and the example language profiles (hu.json, en.json)
 ```
 
 ## Not in the repository

@@ -2,7 +2,7 @@ This is the look-up page: every setting, command, script, API endpoint and keybo
 
 ## Settings
 
-Settings are environment variables, or lines in a gitignored `.env` file in the repository root (environment variables win). They're defined in `src/paper_trail/infrastructure/settings.py`. Production values come from `deploy/zakazserver/docker-compose.yml`; a dash means production uses the default.
+Settings are environment variables, or lines in a gitignored `.env` file in the repository root (environment variables win). They're defined in `src/paper_trail/settings.py`. Production values come from `deploy/zakazserver/docker-compose.yml`; a dash means production uses the default.
 
 ### Runtime
 

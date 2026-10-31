@@ -6,7 +6,7 @@ This page describes where Paper Trail keeps its data: the tables, how they conne
 
 Everything lives in **PostgreSQL 16 with the pgvector extension**: the public record, the deployment's configuration data, the cache of fetched pages and their embeddings, and the job queue. There's no second store, no file database and no separate vector service. Development and tests use a throwaway pgvector container ([[Getting-Started]]).
 
-The code talks to it through SQLAlchemy Core in `repositories/store.py` (records), `repositories/postgres/index.py` (pages, passages, hybrid search) and `repositories/postgres/jobs.py` (the queue). Rows become domain models in one place, `repositories/mapping.py`.
+The code talks to it through SQLAlchemy Core in `repositories/store.py` (records), `repositories/index.py` (pages, passages, hybrid search) and `jobs/postgres.py` (the queue). Rows become domain models in one place, `repositories/mapping.py`.
 
 ## The main tables
 
