@@ -42,7 +42,7 @@ Settings are environment variables, or lines in a gitignored `.env` file in the 
 
 | Variable | Default | Production | What it does |
 |---|---|---|---|
-| `EMBED_MODEL` | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | `openai:Qwen/Qwen3-Embedding-0.6B` | embedder. `openai:<model>` = an OpenAI-compatible server; `hashing` = offline stub; anything else = a local fastembed model. At most 1024 dimensions |
+| `EMBED_MODEL` | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | `openai:Qwen/Qwen3-Embedding-0.6B` | embedder. `openai:<model>` = an OpenAI-compatible server; `model2vec:<repo>` = a model2vec static model on the CPU; `hashing` = offline stub; anything else = a local fastembed model. At most 1024 dimensions |
 | `EMBED_BASE_URL` | unset | `https://goethe:8443/v1` | endpoint for `openai:` embeddings |
 | `EMBED_API_KEY` | unset | Goethe key | its key |
 | `RERANKER` | `none` | `goethe` | `none`, `off` or empty: no reranker. Anything else: the `/rerank` server at `RERANK_BASE_URL` |
