@@ -145,6 +145,7 @@ The schema is a series of numbered SQL files in `db/sql/`, applied in order by A
 | `0003_accountability` | 010 | polarity, artifacts, five budget states, jurisdiction, gazetteer |
 | `0004_language_profiles` | 011 | language profiles in the database |
 | `0005_notes` | 012 | plain-English notes |
+| `0006_reviewed_budgets` | 013 | workers can't add money to reviewed evidence |
 
 ```sh
 DATABASE_URL=postgresql://paper_trail:<password>@<host>/paper_trail \
@@ -161,9 +162,9 @@ The database has three logins, and each one can do a different set of things.
 |---|---|---|---|
 | owner (`paper_trail`) | migrations, `maintenance` commands, scripts | everything | (never handed to the running services) |
 | `paper_trail_api` | the API + workspace process | read everything, record review decisions, set jurisdiction (every change goes through the review-key check first) | write notes or language profiles, which it can only read |
-| `paper_trail_worker` | the job worker | insert documents, candidates, evidence, links, budgets, artifacts and unconfirmed places; update caches and jobs | accept candidates or links, create commitments, change jurisdiction, confirm places, or rewrite reviewed evidence or links |
+| `paper_trail_worker` | the job worker | insert documents, candidates, evidence, links, budgets, artifacts and unconfirmed places; update caches and jobs | accept candidates or links, create commitments, change jurisdiction, confirm places, or rewrite reviewed evidence or links, or add money to reviewed evidence |
 
-The worker's limits are enforced in three layers, so there's no single place where a bug could quietly break them. The first layer is column-level grants. The worker can insert a candidate but not set its `review_status`, and it can insert a link but not its `review_status` or `relationship`. It has no insert right on `commitments` at all. The second layer is triggers: if the worker tries to update a link that's been reviewed, or evidence that has a reviewed link, the database raises an error. The third is a check at startup. `python -m paper_trail.worker` refuses to run unless it's logged in as `paper_trail_worker` with no review capabilities and with `PROCESS_ROLE=worker`.
+The worker's limits are enforced in three layers, so there's no single place where a bug could quietly break them. The first layer is column-level grants. The worker can insert a candidate but not set its `review_status`, and it can insert a link but not its `review_status` or `relationship`. It has no insert right on `commitments` at all. The second layer is triggers: if the worker tries to update a link that's been reviewed, or evidence that has a reviewed link, or to add a money figure to that evidence, the database raises an error. The money trigger takes the same per-evidence lock as a review decision, so an insert racing a click waits for it and then sees it. The third is a check at startup. `python -m paper_trail.worker` refuses to run unless it's logged in as `paper_trail_worker` with no review capabilities and with `PROCESS_ROLE=worker`.
 
 The `paper_trail_api` and `paper_trail_worker` roles are created by `deploy/zakazserver/db/init-roles.sh` when the database volume is first created. The migrations only grant them rights if the roles exist, so a development database without them works fine.
 
