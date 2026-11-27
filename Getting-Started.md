@@ -81,7 +81,7 @@ You'll need an OpenAI-compatible chat endpoint that supports JSON-schema structu
 
 ```sh
 LLM_BASE_URL=http://localhost:8080/v1     # your server
-LLM_MODEL=unnobatroo/paper-trail-qwen3-4b-instruct-hu-awq   # or whatever it serves
+LLM_MODEL=jismailov/paper-trail-extract-4b   # or whatever it serves
 LLM_API_KEY=                              # if your server wants one
 LLM_WINDOW=1                              # one page per call suits small models
 ```

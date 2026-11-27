@@ -20,7 +20,7 @@ flowchart LR
 
 | Role | Production model | Runs on | What it does |
 |---|---|---|---|
-| Extraction LLM | `unnobatroo/paper-trail-qwen3-4b-instruct-hu-awq` | GPU, Goethe | reads strategy pages and returns commitments with quotes |
+| Extraction LLM | `jismailov/paper-trail-extract-4b` | GPU, Goethe | reads strategy pages and returns commitments with quotes |
 | Embeddings | `Qwen/Qwen3-Embedding-0.6B` | GPU, Goethe | turns passages and queries into vectors for similarity search |
 | Reranker | `paper-trail/bge-reranker-v2-m3-bf16` | GPU, Goethe | re-scores the top 20 passages against the commitment |
 | Entities | GLiNER `urchade/gliner_multi-v2.1` | CPU, worker | finds organisations, streets, squares, parks and dates in a passage |
@@ -33,7 +33,7 @@ Some things deliberately aren't done by any model. Money, years, procurement ids
 
 ### The extraction LLM
 
-The extraction model is the project's own 4-bit build of `Qwen/Qwen3-4B-Instruct-2507`, quantized with AWQ and calibrated on Hungarian municipal text (more on that under [Quantization](#quantization)). It's small enough for an 8 GB laptop GPU and good enough at following a JSON schema, which is all we need from it.
+The extraction model is the project's own 4-bit build of `Qwen/Qwen3-4B-Instruct-2507`, quantized with AWQ and calibrated on Hungarian municipal text (more on that under [Quantization](#quantization)). It's published on Hugging Face as `jismailov/paper-trail-extract-4b`. Project models are named `paper-trail-<role>-<size>`, so a future detector would be `paper-trail-detect-<size>`, and the model card says which base model each one comes from. It's small enough for an 8 GB laptop GPU and good enough at following a JSON schema, which is all we need from it.
 
 Every call to it runs at temperature 0 with a 2,048-token answer budget and forces a strict JSON schema with length limits on each field. Qwen3's "thinking" mode is switched off (`enable_thinking: false`), because otherwise the model burns its whole budget reasoning and never actually answers. What happens to its answers afterwards (the receipt check, code grounding, the fact-sheet filter and dedupe) is covered in [[How-It-Works]].
 
@@ -86,6 +86,35 @@ Put simply, on strategies it has never been tuned on, it finds a bit under 9 out
 Those numbers come with some caveats. Part of the gold set was built from the model's own answers. After the first hand-drafted keys, we went through the answers the model gave that the keys had missed and added the real ones, which came to 159 of the 834 rows. That "pooling" is standard practice in search evaluation (TREC does it), and it makes precision fairer, but it flatters recall a little, because promises that neither the people nor the model spotted aren't in anybody's key. It also means precision is really a floor: the key can still be missing real promises, in which case a correct answer gets counted as junk. And nine documents is a small test, so treat a difference of a point or two as noise.
 
 A couple of ideas lost on holdout and got removed. A second "critic" pass by the same model dropped holdout recall from 0.864 to 0.747 for a small gain in precision. Splitting pages into 2,000-character chunks bought 0.02 of recall but nearly doubled the candidates on dense documents.
+
+### Independent checks
+
+The gold set is also where the prompt and the filters were tuned, so we ran a few checks on documents and data the project hadn't been tuned on. These are scored per page, which is a looser question than the gold set asks: a page counts as found when the extractor keeps at least one candidate on it, and as a false alarm when it keeps one on a page with no commitment.
+
+**Hungarian towns the project hadn't seen.** Three more strategies written under the same national climate-strategy programme (Bodajk, Kisbér–Bábolna and Túrkeve) were checked on 20 random pages each. One person, who isn't a domain expert, labelled the pages before looking at any model output, and 5 uncertain pages were left out. Of the 9 pages that hold a commitment, the extractor found all 9. Of the 15 pages it flagged, 9 were real, so precision was 0.60. With so few pages the intervals are wide: recall could be anywhere from 0.70 to 1.00 and precision from 0.36 to 0.80. The false alarms were mostly national or county plans that a town only cites, and lists of past projects.
+
+**Why the prompt says what not to report.** On a first set of four other towns (73 scored pages), about half of what the extractor kept wasn't a commitment: survey and feedback tables, EU funding programmes, vision pages. Adding one exclusion rule to the prompt moved precision from 0.51 to 0.71, at a small cost in recall (0.86 to 0.81). That was tuned on the very pages it was scored on, so it's an estimate of the direction and not a clean number; the three towns above are the clean one.
+
+**National documents, where it's weak.** [Climate Policy Radar's national-climate-targets](https://huggingface.co/datasets/ClimatePolicyRadar/national-climate-targets) is a public set of passages from national laws and plans in 192 geographies, labelled for targets with a number and a deadline. On 900 of its passages the extractor scored F1 0.59 (precision 0.57, recall 0.61), and a plain rule, "the passage has a year and a number or *net zero*", scored 0.76. The extractor often returns nothing for a plain national pledge like "reduce emissions by 20% by 2020", because it was tuned on municipal action items. The two tasks aren't identical, since the labels ask for a quantified target and Paper Trail asks for a commitment, so precision is a floor. This run used the prompt from before the exclusion rule. The other 1,710 passages are kept locked as a test set that hasn't been scored.
+
+**A layout rule as a baseline.** Municipal strategies from this programme print every measure as a sheet with the same fields: who is responsible, the deadline, the cost, the funding source. Counting those labels on a page needs no model. Across all 156 labelled pages (which include the pages the project was tuned on), a rule of "two or more labels" found 0.72 of the real commitment pages with precision 0.97, while the extractor alone found 0.91 with precision 0.71, and combining them (the rule, or the extractor agreeing with at least one label) gave 0.81 and 0.88. It only works on documents that follow that template, so it's a yardstick for the model and not a replacement.
+
+**A page prefilter.** `PAGE_PREFILTER` puts a small model in front of the LLM. It is a logistic regression over a handful of counts per page: measure-sheet field labels, deadlines, costs, measure codes, figure captions, the share of digits and the length. It needs no GPU and no extra dependency, and its model file carries its own patterns and weights, so another language is another file. On the seven Hungarian strategies it keeps about 28% of pages (289 of 1,038), so the LLM makes about 72% fewer calls.
+
+It was scored by leaving one town out at a time: trained on six towns, tested on the seventh, on 216 randomly drawn labelled pages (43 hold a commitment). Page by page:
+
+| | Precision | Recall | F1 | Pages the LLM reads |
+|---|---|---|---|---|
+| LLM alone | 0.63 | 0.88 | 0.74 | 100% |
+| Prefilter, then LLM | 0.87 | 0.77 | 0.82 | 25% |
+
+So the LLM's false alarms drop from 22 to 5 and it misses 5 more real pages (10 instead of 5), which is the cost of the filter. On 82 pages drawn from the back of each plan, where the measures are, recall stays the same (0.83) and precision goes from 0.68 to 0.91. Those pages over-represent commitments, so only the recall there means much. The sample is small and I haven't tested the F1 gap for significance; the prefilter alone beat the layout rule by only 0.03 F1, which is within noise. It is off by default, and it was trained and tested on Hungarian municipal strategies from one national programme, so it isn't a general filter.
+
+A fine-tuned mDeBERTa detector was also tried (`scripts/ml/train_detector.py`). On the national English passages it scored F1 0.86, against 0.59 for the extractor and 0.76 for a plain rule. On Hungarian pages it was no better than the cheap methods (F1 about 0.7 on 91 random pages), and it needs a GPU and a PyTorch install, so it isn't wired into the pipeline.
+
+**Speed.** One 175-page Hungarian strategy, on a laptop with an 8 GB RTX 4060 running vLLM with one page per request and four requests in flight, took 828 seconds to extract (4.7 seconds per page) plus 115 seconds to parse. Two clean runs found 739 and 711 candidates, so expect small differences between runs even at temperature 0.
+
+The scripts for these are `scripts/ml/eval_silver_pages.py` (hand-labelled pages) and `scripts/ml/eval_cpr_targets.py` (the public national set), both in [[Reference]]. The prefilter has its own `eval_page_features.py` and `eval_combined.py`.
 
 ### The ship gate
 

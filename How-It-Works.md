@@ -53,7 +53,7 @@ It starts when someone picks a PDF in the workspace's *Ingest* dialog, which que
 
 First the parser turns each page into text. By default that's pypdf, which is quick and gives plain text. Docling (`PARSER=docling`) is the heavier option: it understands layout and tables and can OCR scanned pages, and if it falls over, pypdf takes over.
 
-The pages then go to the LLM a few at a time (`LLM_WINDOW`, which is 1 page in production). The prompt says, roughly, "return only JSON, and for each commitment give its type, a short title that keeps any printed code exactly, a sentence or two, the page number and a short verbatim quote". Several of these calls run at once (`LLM_CONCURRENCY`) so the GPU doesn't sit idle.
+The pages then go to the LLM a few at a time (`LLM_WINDOW`, which is 1 page in production). The prompt says, roughly, "return only JSON, and for each commitment give its type, a short title that keeps any printed code exactly, a sentence or two, the page number and a short verbatim quote". It also says what *not* to report: background and situation analysis, vision statements, SWOT lists, opinions from residents or partners (survey results and feedback tables), and funding programmes or laws that belong to other bodies, like the EU or the state, and that the municipality only describes. Several of these calls run at once (`LLM_CONCURRENCY`) so the GPU doesn't sit idle.
 
 Each request also carries a JSON schema with length limits (120 characters for the title, 400 for the text, 300 for the quote), and the model server is forced to answer in that shape. Without it, small models tend to paste in whole paragraphs, run out of tokens and never close the JSON.
 

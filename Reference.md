@@ -53,9 +53,10 @@ Settings are environment variables, or lines in a gitignored `.env` file in the 
 | `RERANK_BATCH` | `2` | `20` | passages per rerank request (1 to 20); a GPU server takes all 20 at once |
 | `LLM_BASE_URL` | unset | `https://goethe:8443/v1` | OpenAI-compatible chat endpoint for extraction and notes. Unset: nothing is extracted |
 | `LLM_API_KEY` | unset | Goethe key | its key |
-| `LLM_MODEL` | empty | `unnobatroo/paper-trail-qwen3-4b-instruct-hu-awq` | model id; extraction needs both this and `LLM_BASE_URL` |
+| `LLM_MODEL` | empty | `jismailov/paper-trail-extract-4b` | model id; extraction needs both this and `LLM_BASE_URL` |
 | `LLM_WINDOW` | `4` | `1` | pages per LLM call (1 to 16); small models want 1 |
 | `LLM_CONCURRENCY` | `1` | `4` | LLM calls in flight (1 to 8); match the server's max concurrency |
+| `PAGE_PREFILTER` | unset | unset | path to a prefilter model file (`src/paper_trail/ml/models/hu_pf1.json` for Hungarian strategies); pages it scores as unlikely to hold a commitment are skipped before the LLM reads them |
 | `MODEL_CA_BUNDLE` | unset | `/run/goethe/server.crt` | CA certificate for model servers only (Goethe's self-signed one). Public sites are still verified normally |
 | `MODEL_CACHE` | `data/models` | `/app/model-cache` | where downloaded models (fastembed, GLiNER) are kept |
 | `HF_TOKEN` | unset | unset | enables `POST /api/translate` (Hugging Face inference API). Never active in production |
@@ -114,6 +115,8 @@ The job worker itself starts with `python -m paper_trail.worker`, and it needs `
 | `scripts/ops/seed_gazetteer.py AREA [--admin-level N]` | seed `places` with an area's streets, squares and parks from OpenStreetMap. Level 9 = a Budapest district, 8 = most towns |
 | `scripts/ml/check_gold.py FILES --docs DIR --out FILE [--sample N]` | keep only gold rows whose quote is really on their page; print failures and N survivors per document for a spot check |
 | `scripts/ml/eval_extraction.py --gold FILE --docs DIR --base-url URL --model M --key-file K [--ca CRT] [--concurrency N] [--out FILE] [--dump FILE] [--baseline FILE]` | score an LLM extractor per document; `--baseline` is the ship gate ([[Models]]) |
+| `scripts/ml/eval_silver_pages.py --labels FILE --sample FILE --base-url URL --model M [--lang hu] [--out FILE]` | score the extractor page by page against hand-labelled pages (positive, negative, uncertain), with Wilson intervals |
+| `scripts/ml/eval_cpr_targets.py --parquet FILE --base-url URL --model M [--split dev\|test\|all] [--out FILE]` | score target detection on Climate Policy Radar's national-climate-targets passages against a regex baseline, with bootstrap intervals; the geography-grouped test half is for one final run |
 | `scripts/ml/benchmark_retrieval.py CORPUS [--model M] [--base-url U] [--rerank-url U] [--huspacy] [--k N]` | recall and MRR of the hybrid index on labelled passages (`DATABASE_URL` = a scratch database) |
 | `scripts/ml/finetune/build_dataset.py --doc ID=PDF --out FILE [--holdout ID] [--gold FILE]` | turn review decisions into training examples |
 | `scripts/ml/finetune/lora_job.py BASE DATASET OUT_REPO` | LoRA fine-tune as a Hugging Face Job; `OUT_REPO` = `-` for a smoke run |
