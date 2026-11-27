@@ -133,6 +133,7 @@ These are safe to rebuild.
 | `pages` | fetched page text by URL, fetched once |
 | `chunks` | passage text, its embedding (`vector(1024)`, HNSW index), lemma text and full-text index, keyed per embedding model |
 | `readiness_probe` | written and rolled back by `GET /readyz` to prove the API can still write |
+| `document_ingest_pages` | the pages an extractor has finished reading, per document, per extractor (model and prefilter) and per `content_sha`, the SHA-256 of the PDF bytes. A page is recorded in the same transaction as its candidates, so a retried job resumes where it stopped. A page whose model answer was unusable, or that has no text, is not recorded and is read again next run. A revised PDF at the same URL gets new checkpoints, while rows from before the digest existed (empty `content_sha`) still count for any content |
 
 ## Migrations
 
