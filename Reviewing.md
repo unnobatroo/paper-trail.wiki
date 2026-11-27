@@ -4,7 +4,7 @@ The review workspace is the one screen where people confirm promises and judge e
 
 Here's the workspace on the Józsefváros deployment:
 
-![The review workspace: top bar, search and type filter, stage buttons with counts, and the table of commitments grouped by kind](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/workspace.png)
+![The review workspace: sidebar with the review stages and their counts, search and type filter, and the table of commitments grouped by kind](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/workspace.png)
 
 The sidebar on the left lists the review stages with live counts, and below them are **Ingest** (disabled while a strategy is being read, or without the review key), a **Glossary** of terms from the documents and **Settings** (review key, reading language and colour scheme). The bar along the top shows the current stage, the search box and type filter, and the progress of any running job.
 
