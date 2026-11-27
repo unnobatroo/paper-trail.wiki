@@ -6,9 +6,9 @@ Here's the workspace on the Józsefváros deployment:
 
 ![The review workspace: top bar, search and type filter, stage buttons with counts, and the table of commitments grouped by kind](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/workspace.png)
 
-The top bar along the top has the deployment's name (if one is set), the English/Hungarian toggle, a **Glossary** of terms from the documents, **Review key** (only on deployments that need one), **Ingest** (which turns into a spinner while a strategy is being read) and a dark-mode switch.
+The sidebar on the left lists the review stages with live counts, and below them are **Ingest** (disabled while a strategy is being read, or without the review key), a **Glossary** of terms from the documents and **Settings** (review key, reading language and colour scheme). The bar along the top shows the current stage, the search box and type filter, and the progress of any running job.
 
-Under it is a search box that matches title, text and code, a type filter for objectives, targets, measures or indicators, and a little reminder of the keyboard shortcuts. Next come the stage buttons with live counts. *All* shows everything except rejected rows, and clicking a stage narrows the table to just that stage. The current filter is kept in the URL (`/?stage=review&type=measure`), so you can bookmark a view or send it to someone.
+The search box matches title, text and code, the type filter narrows to objectives, targets, measures or indicators, and a line under them reminds you of the keyboard shortcuts. *All* shows everything except rejected rows, and clicking a stage narrows the table to just that stage. The current filter is kept in the URL (`/?stage=review&type=measure`), so you can bookmark a view or send it to someone.
 
 The table has one collapsible section per kind, with columns for the *Commitment*, its *Stage*, its *Evidence* (a ✓ with the number of accepted sources, plus "N to review"), the *Page* in the strategy and the *Goal* (target value and deadline, like "500 fa by 2027"). A `▶` marks the row the keyboard is on. Clicking a row opens it in the detail pane on the right, and you can drag the divider to make the pane wider.
 
@@ -101,7 +101,7 @@ Be careful with bulk confirm, since it trusts the machine's suggested type and t
 
 ## English or the original
 
-The toggle in the top bar switches what language the workspace's text is shown in. In **English**, rows that have a **note** show a plain-English title marked with an **AI** chip, with the original underneath ("ORIGINAL ..."), and rows without a note show the original with "not translated yet". **Hungarian** (or whatever the profile's language is) shows only the source text.
+The reading-language choice in **Settings** switches what language the workspace's text is shown in. In **English**, rows that have a **note** show a plain-English title marked with an **AI** chip, with the original underneath ("ORIGINAL ..."), and rows without a note show the original with "not translated yet". **Hungarian** (or whatever the profile's language is) shows only the source text.
 
 Those notes are written ahead of time by the project's own LLM (`python -m paper_trail.maintenance notes generate`, see [[Reference]]). A note also adds the **In plain English** card with a summary and "AI suggests: accept / reject / unsure". The card says it's only a suggestion and that you decide, and it really is just that.
 
@@ -109,11 +109,11 @@ The **Glossary** button and the "what does M1.2 mean?" hint under a title explai
 
 ## The review key
 
-On a deployment with a review key, every change (confirm, reject, search, ingest, changing the owner) needs it. Click **Review key** in the top bar, paste the key and click **Save**. It's remembered for this browser, so you only enter it once. Without it, changes fail with "this deployment requires a review key for changes", and saving an empty key clears it again. The key is one shared password for the whole team, not a personal account, so ask your operator for it.
+On a deployment with a review key, every change (confirm, reject, search, ingest, changing the owner) needs it. Open **Settings** in the sidebar, paste the key into *Review key* and save. It's remembered in this browser only, so you only enter it once. Without it the app is read-only: a banner says so, and the confirm, reject, search and ingest buttons are disabled. Saving an empty key clears it again. The key is one shared password for the whole team, not a personal account, so ask your operator for it.
 
 ## Reading a strategy in
 
-To add a new strategy, click **Ingest** in the top bar. Pick a PDF from the server's document folder (you'll get a list, or a filename box if the folder is empty) and give it a *Title*, which is required, like "Józsefváros klímastratégia 2021". Fill in the *Publisher*, like "Józsefvárosi Önkormányzat", and an *Official URL* if you have one. The URL is optional, but it's worth adding, because then the detail pane can link straight to the right page of the PDF. **Start reading** queues the job and the top bar shows progress. A long strategy can take quite a few minutes, and when it's done the new candidates appear in *To confirm*.
+To add a new strategy, click **Ingest** in the sidebar. Pick a PDF from the server's document folder (you'll get a list, or a filename box if the folder is empty) and give it a *Title*, which is required, like "Józsefváros klímastratégia 2021". Fill in the *Publisher*, like "Józsefvárosi Önkormányzat", and an *Official URL* if you have one. The URL is optional, but it's worth adding, because then the detail pane can link straight to the right page of the PDF. **Start reading** queues the job and the top bar shows progress. If a page can't be read after a few tries it's skipped and named in the progress. A long strategy can take quite a few minutes, and when it's done the new candidates appear in *To confirm*.
 
 ## Labelling well
 

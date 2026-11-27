@@ -13,7 +13,7 @@ Settings are environment variables, or lines in a gitignored `.env` file in the 
 | `PROCESS_ROLE` | `api` | `api` / `worker` | which process this is; the worker refuses to run unless it's `worker` |
 | `JOB_MODE` | `internal` | `external` | `internal`: jobs run in a thread pool inside the app (development). `external`: the app only queues jobs in Postgres for the worker |
 | `REVIEW_KEY` | empty | a secret (empty for the worker) | shared secret for every change. Empty means open review (fine locally) |
-| `DEPLOYMENT` | empty | - | a badge in the workspace's top bar, e.g. the municipality's name |
+| `DEPLOYMENT` | empty | - | a badge in the workspace's sidebar, e.g. the municipality's name |
 | `API_ORIGINS` | empty | - | comma-separated CORS origins for *other* clients of the REST API; the workspace is same-origin and doesn't need it |
 
 ### Documents and language
@@ -67,7 +67,10 @@ Settings are environment variables, or lines in a gitignored `.env` file in the 
 | Variable | Used by | What it does |
 |---|---|---|
 | `TEST_DATABASE_URL` | the test suite, `scripts/ops/check_postgres.py` | owner login on a **throwaway** pgvector server |
-| `NICEGUI_STORAGE_PATH` | the Docker image | where per-browser workspace storage lives (`/app/data/.nicegui`) |
+| `FRONTEND_DIR` | the API | the built review app served at `/` when it exists (default `frontend/dist`; `/app/frontend/dist` in the image) |
+| `API_CACHE_SECONDS` | the API | `0` (off). Seconds a CDN may cache `GET /api` responses. Only for read-only deployments such as the public demo |
+| `DB_TRANSACTION_POOLER` | the API's database engine | set to `1` behind a transaction-mode pooler (e.g. Supabase port 6543) to turn off prepared statements |
+| `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | the API's database engine | connection pool size (default 5) and overflow (default 5); serverless deployments set both low |
 | `EMBED_ID`, `RERANK_ID`, `LLM_ID` | `goethe-phase.sh` | override the model ids each phase loads |
 | `HF_HOME`, `XDG_CACHE_HOME`, `OMP_NUM_THREADS`, `TOKENIZERS_PARALLELISM` | Compose | library cache locations and CPU thread limits |
 
@@ -78,11 +81,14 @@ The deployment's own `.env` (passwords, domain, Goethe key and so on) is covered
 | Command | What it does |
 |---|---|
 | `make setup` | `uv sync`: install dependencies into `.venv/` |
-| `make dev` | API + workspace on http://localhost:8000 with auto-reload (`uvicorn paper_trail.ui.main:app`) |
+| `make dev` | the API, and the built review app if present, on http://localhost:8000 with auto-reload (`uvicorn paper_trail.api.app:app`) |
+| `make frontend-dev` | the Vite dev server for the review app; proxies `/api` to port 8000 |
+| `make frontend-build` | `npm ci` and build the review app into `frontend/dist` |
+| `make api-types` | regenerate `frontend/openapi.json` and `frontend/src/api/schema.d.ts` after changing the API |
 | `make test` | `uv run pytest -q`; needs `TEST_DATABASE_URL` |
-| `make check` | what CI gates on: the tests, then `uvx pre-commit run --all-files` (ruff, uv-lock) |
+| `make check` | what CI gates on: the tests, then `uvx pre-commit run --all-files` (ruff, uv-lock), then the frontend's lint, tests and build |
 | `make fmt` | run the pre-commit fixers |
-| `make clean` | remove `.pytest_cache`, `.ruff_cache`, `.nicegui` |
+| `make clean` | remove `.pytest_cache`, `.ruff_cache`, `frontend/dist` |
 
 A few features need optional dependency groups: `uv sync --extra parsing` for Docling, `--extra hungarian` for spaCy (which huSpaCy needs), and `--extra ner` for GLiNER.
 

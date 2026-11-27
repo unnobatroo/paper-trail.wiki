@@ -132,8 +132,9 @@ These are safe to rebuild.
 | `jobs` | the durable queue: kind, payload, status, progress, result, leases, heartbeats, attempts and next try time |
 | `pages` | fetched page text by URL, fetched once |
 | `chunks` | passage text, its embedding (`vector(1024)`, HNSW index), lemma text and full-text index, keyed per embedding model |
+| `document_ingest_misses` | how many runs in a row each page of a document came back unreadable, per extractor configuration (model, `max_tokens`, window size) and `content_sha`. After 3, ingest stops asking for the page and says so in the job's progress. Request failures don't count, a successful read deletes the row, and `maintenance reset` clears the table |
 | `readiness_probe` | written and rolled back by `GET /readyz` to prove the API can still write |
-| `document_ingest_pages` | the pages an extractor has finished reading, per document, per extractor (model and prefilter) and per `content_sha`, the SHA-256 of the PDF bytes. A page is recorded in the same transaction as its candidates, so a retried job resumes where it stopped. A page whose model answer was unusable, or that has no text, is not recorded and is read again next run. A revised PDF at the same URL gets new checkpoints, while rows from before the digest existed (empty `content_sha`) still count for any content |
+| `document_ingest_pages` | the pages an extractor has finished reading, per document, per extractor (model and prefilter) and per `content_sha`, the SHA-256 of the PDF bytes. A page is recorded in the same transaction as its candidates, so a retried job resumes where it stopped. A page whose model answer was unusable, or that has no text, is not recorded and is read again next run, up to the retry cap below. A revised PDF at the same URL gets new checkpoints, while rows from before the digest existed (empty `content_sha`) still count for any content |
 
 ## Migrations
 
@@ -147,6 +148,12 @@ The schema is a series of numbered SQL files in `db/sql/`, applied in order by A
 | `0004_language_profiles` | 011 | language profiles in the database |
 | `0005_notes` | 012 | plain-English notes |
 | `0006_reviewed_budgets` | 013 | workers can't add money to reviewed evidence |
+| `0007_ingest_checkpoints` | 014 | `document_ingest_pages`, so a retried ingest resumes |
+| `0008_candidate_receipt_key` | 015 | one candidate per document, page and quoted passage |
+| `0009_drop_dead_search_sql` | 016 | drops SQL search and upsert functions nothing calls (retrieval is in `repositories/index.py`) |
+| `0010_official_sources_rls_off` | 017 | row security off on the source registry, so the worker can read it |
+| `0011_checkpoint_content_version` | 018 | checkpoints belong to the PDF bytes they were made from |
+| `0012_ingest_page_misses` | 019 | `document_ingest_misses`, the per-page retry cap |
 
 ```sh
 DATABASE_URL=postgresql://paper_trail:<password>@<host>/paper_trail \

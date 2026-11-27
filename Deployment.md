@@ -10,7 +10,7 @@ The whole stack is a handful of containers plus a model server on the host:
 flowchart LR
     NET((Internet)) -->|"80, 443 tcp<br/>443 udp"| CADDY
     subgraph compose ["Docker Compose on your-server"]
-        CADDY["caddy<br/>TLS, headers, rate limit"] --> API["api<br/>uvicorn, 1 worker:<br/>REST API + NiceGUI workspace"]
+        CADDY["caddy<br/>TLS, headers, rate limit"] --> API["api<br/>uvicorn, 1 worker:<br/>REST API + review app (static)"]
         API --> DB[("db<br/>Postgres 16 + pgvector")]
         WORKER["worker<br/>ingest + evidence jobs"] --> DB
         WORKER --> SX["searxng<br/>private search"]
@@ -35,7 +35,7 @@ flowchart LR
 | `backup` | `pgvector/pgvector:pg16` | 256 MB | daily dump loop |
 | `migrate` | the api image, profile `tools` | | owner login, runs Alembic and maintenance commands when you ask |
 
-A few choices here are deliberate. There's only one uvicorn worker because the NiceGUI workspace keeps each browser tab's state inside the process, over a websocket, and several processes would split that state up. That's fine, because slow work already runs in the `worker` container. The worker itself has no review powers at all: it logs in as `paper_trail_worker` and gets an empty `REVIEW_KEY` ([[Database]]). And only Caddy can be reached from outside. The API, the database, search and the models all stay on the Compose network or the host.
+A few choices here are deliberate. There's only one uvicorn worker because the API only serves requests and slow work already runs in the `worker` container. The `api` image builds the review app in a Node stage and serves the result from `/app/frontend/dist` (`FRONTEND_DIR`). The worker itself has no review powers at all: it logs in as `paper_trail_worker` and gets an empty `REVIEW_KEY` ([[Database]]). And only Caddy can be reached from outside. The API, the database, search and the models all stay on the Compose network or the host.
 
 ## 1. Prepare the host
 
@@ -260,13 +260,13 @@ docker compose up -d
 
 To check health, use `GET /healthz`, which answers as long as the process is running. `GET /readyz` goes further and does a database write inside a rolled-back transaction, answering `503` if it can't. The `api` container's health check uses it, and Caddy waits for it.
 
-Reviewers' per-browser storage (their saved review key and language choice) lives in `/app/data/.nicegui` on the `documents` volume, so it survives restarts. Its cookie is signed with a secret derived from `REVIEW_KEY`, so when you rotate the key every reviewer starts a fresh session and has to enter the new key once.
+Reviewers' saved review key, language and colour scheme live in their own browser (local storage), not on the server, so there's nothing to back up. When you rotate `REVIEW_KEY`, each reviewer opens **Settings** and enters the new key once.
 
 ## Before going public
 
 Run through this list before you share the URL:
 
-- [ ] `make check` passes, and so does `scripts/ops/check_postgres.py` against a throwaway database ([[Database]])
+- [ ] `make check` passes (it also lints, tests and builds the frontend), and so does `scripts/ops/check_postgres.py` against a throwaway database ([[Database]])
 - [ ] the extraction evaluation has been run for the model you're deploying ([[Models]])
 - [ ] a real restore has been done with `restore-check.sh`
 - [ ] a change without the review key gets refused
@@ -274,3 +274,15 @@ Run through this list before you share the URL:
 - [ ] TLS works on the public domain
 
 Keep the last few dumps and source files around so you can roll back. [[Reference]] lists every setting the Compose file sets, and [[Models]] explains the models and phases in more depth.
+
+## The public demo
+
+A read-only copy of the Józsefváros data is live at https://paper-trail-demo.vercel.app. It is separate from the production stack above and is built for a free tier:
+
+- **Frontend:** the built review app is served as static files from Vercel's CDN (`vercel.json`).
+- **API:** the same FastAPI app runs as one Vercel serverless function (`api/index.py`), so only `/api/*` reaches Python.
+- **Data:** the reviewed tables are copied into a separate `demo` schema in a hosted Postgres by `scripts/ops/export_demo_sql.py`, which only rewrites the `INSERT` and `setval` statements, so quoted source text stays verbatim. Nothing in `public` is touched.
+- **Read-only, three ways:** a `REVIEW_KEY` on the function (changes get `403`), a database login that can only `SELECT` from `demo` in read-only transactions, and no write grants.
+- **Environment:** `API_CACHE_SECONDS` lets the CDN cache `GET /api` responses. `DB_TRANSACTION_POOLER=1` turns off prepared statements for a transaction-mode pooler, and `DB_POOL_SIZE` and `DB_MAX_OVERFLOW` keep each serverless instance to a few connections ([[Reference]]).
+
+To refresh the data, re-run the export, recreate the `demo` schema and grant `SELECT` again. To redeploy the app, run `vercel deploy --prod` from a checkout of `main`. The secrets live in Vercel's environment variables, never in the repository.

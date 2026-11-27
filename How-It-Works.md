@@ -8,7 +8,7 @@ Before following the PDF, it helps to know what's actually running:
 flowchart LR
     R(["Reviewer's browser"]) --> APP
     subgraph APP ["One Python process, port 8000"]
-        UI["Review workspace<br/>NiceGUI"] -->|"calls in-process"| API["REST API<br/>FastAPI routers"]
+        UI["Review app<br/>React, static files"] -->|"HTTP /api"| API["REST API<br/>FastAPI routers"]
     end
     API --> DB[("PostgreSQL + pgvector<br/>records, cache, job queue")]
     W["Job worker<br/>reads PDFs, searches"] --> DB
@@ -17,7 +17,7 @@ flowchart LR
     W --> O["Official websites<br/>allowlisted only"]
 ```
 
-The workspace and the API are really one app. The NiceGUI page in your browser doesn't call the API over HTTP. Instead it calls the API's own Python functions directly (`ui/actions.py`), which means every rule, whether it's validation, an "unknown candidate" error or the review-key check, lives in exactly one place.
+The review app is a thin React frontend (`frontend/`) that the API serves as static files at `/`. It only shows what the REST API returns and sends the reviewer's decisions back, so every rule, whether it's validation, an "unknown candidate" error or the review-key check, lives in the API and nowhere else. The frontend's types are generated from the API's OpenAPI schema, and CI fails if they drift.
 
 Anything slow becomes a job. Reading a 150-page PDF with an LLM takes minutes, and so does an evidence search, so the API only queues that work and answers right away. In development a thread pool inside the app picks the job up. In production a separate worker process claims it from a queue table in Postgres.
 
@@ -57,7 +57,7 @@ The pages then go to the LLM a few at a time (`LLM_WINDOW`, which is 1 page in p
 
 Each request also carries a JSON schema with length limits (120 characters for the title, 400 for the text, 300 for the quote), and the model server is forced to answer in that shape. Without it, small models tend to paste in whole paragraphs, run out of tokens and never close the JSON.
 
-Even with the schema, some answers get cut off, so the retries are built not to lose pages. If a multi-page window fails, each page is asked again on its own. If a single page's JSON still gets cut off, which happens on dense pages that blow the token budget, the page is split in half and each half is asked separately, up to two levels deep. A server error on one half only skips that half. Either way, the quotes are still checked against the whole page.
+Even with the schema, some answers get cut off, so the retries are built not to lose pages. If a multi-page window fails, each page is asked again on its own. If a single page's JSON still gets cut off, which happens on dense pages that blow the token budget, the page is split in half and each half is asked separately, up to two levels deep. A server error on one half only skips that half. Either way, the quotes are still checked against the whole page. A page whose answer stays unusable isn't recorded as read, so the next run tries it again, but only up to three runs in a row: after that ingest gives the page up, logs it and names it in the job's progress ("skipped unreadable pages [2]"). Server errors don't count toward that limit, so an outage can't use a page up, and a page that reads successfully starts its count over.
 
 That check is the receipt check, and it's the heart of this stage. For each answer, Paper Trail looks for the quote on the page the model named. Whitespace is ignored, because PDF text is full of stray spaces inside words ("bizonyít ékalapú") while the model quotes the clean word. If the quote is found, what gets stored is the exact span of the raw page text, not the model's version of it. If it isn't found, the answer is dropped.
 
