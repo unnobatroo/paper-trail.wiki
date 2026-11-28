@@ -8,7 +8,9 @@ Here's the workspace on the Józsefváros deployment:
 
 The bar along the top holds the stages, in the order a commitment travels: *To confirm*, *To search*, *To review*, *Done* and *Rejected*, each with how many wait there, and *All* for everything except rejected rows. Beside them are the search box (it matches title, text and code), **Ingest**, the **Glossary**, **Shortcuts** and **Settings** (review key, reading language and colour scheme). On a narrow screen the actions show only their icons, and on a phone the stages are one row you can scroll sideways. While a strategy is being read or evidence is being searched, the bar shows the progress.
 
-Under the bar, the list on the left shows the commitments in the order of the strategy, by page. Each row has its page, its title and, under the title, the quote that makes it a commitment, so most rows can be judged without opening them. The tabs above the list narrow it to one kind (objectives, targets, measures or indicators); they only appear when there is more than one kind to choose from. The stage and kind are kept in the URL (`/?stage=review&type=measure`), so you can bookmark a view or send it to someone.
+Under the bar, the list on the left shows the commitments in the order of the strategy, by page. Each row has its page, its title and, under the title, the quote that makes it a commitment, so most rows can be judged without opening them. Titles are shown without the strategy's plan codes ("M1.1.1", "A1.2.2."), which say where an item sits in the plan, not what it promises.
+
+Mentions that are only a **heading** wait out of sight: the quote is just the title, maybe with a label in front ("Stratégiai cél: Klímabarát város"), and says nothing about what will be done. Anything after the title, a sentence or a number, makes it a commitment. The line above the list says how many headings are hidden, with **Show N headings** to see them (and reject them in bulk) and **Hide headings** to put them away again. Once you've decided on a heading, it's a reviewed row like any other. The tabs above the list narrow it to one kind (objectives, targets, measures or indicators); they only appear when there is more than one kind to choose from. The stage and kind are kept in the URL (`/?stage=review&type=measure`), so you can bookmark a view or send it to someone.
 
 Clicking anywhere on a row opens it in the pane on the right, and the first row opens by itself. You can drag the divider between the two to make either wider. On a phone the pane opens as a sheet over the list.
 
@@ -44,10 +46,11 @@ Once you get going, the keyboard is a lot faster than the mouse:
 
 | Key | Action |
 |---|---|
-| `j` / `k` | move down / up through the visible rows |
+| `j` / `k` | move down / up through the visible rows (in *To review*, through the matches) |
 | `x` | select or unselect the current row (for bulk actions) |
-| `c` | confirm the current row (in *To confirm*) |
-| `r` | reject the current row (in *To confirm*) |
+| `c` | confirm the current row (in *To confirm*), or the open match with the chosen relationship (in *To review*) |
+| `r` | reject the current row (in *To confirm*), or the open match (in *To review*) |
+| `1` to `5` | choose how the open match relates (in *To review*) |
 | `s` | start an evidence search for the current row (in *To search*) |
 | `/` | jump to the search box |
 | `?` | show this list (also under **Shortcuts** in the top bar) |
@@ -68,11 +71,13 @@ Sometimes you'll see "We couldn't re-find this quote on the page" in red. That m
 
 ## Reviewing matches
 
-In *To review*, the suggested matches are listed best score first. Each one is laid out to be compared with the commitment above it:
+*To review* works match by match. The list holds one row per suggested match, under the commitment it was found for, with the source, the relationship the matcher suggests and how close the match is, best first. Opening a match puts the two side by side:
 
-![A match card: score, suggested relationship, source type, linked source, status sentence, quoted passage and the Details section with the reasons and relationship picker](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/match-card.png)
+![Reviewing a match: the list of matches under their commitments on the left; on the right what the strategy promised beside what the source says, the five relationships to choose from and the Confirm match and Reject buttons](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/match-card.png)
 
-At the top is the source's title, which links out in a new tab, with its publisher, publication date and kind ("Strategy / report" or "Project / update"). Under it the **Match score** shows how close the match is, as a bar. Then comes a status sentence like "This source says the work was completed." and the quoted passage itself. **How does it relate?** lists every relationship ("evidence it happened", "supporting evidence", "budget information", "related, but indirect" and "probably unrelated"), with the suggested one marked and pre-selected; the one you pick is applied when you click **Confirm match**. **Why matched** shows the reasons (for example "the text is a close match; same place: Kálvária tér") and any money figures mentioned.
+**The strategy promised** shows the commitment and its quote; **The source says** shows the source's title (it links out in a new tab), its publisher, date and kind ("Strategy / report" or "Project / update"), a status sentence like "This source says the work was completed." and the passage itself, cut to a few lines with **Show all** when it's long. **How does it relate?** offers the five relationships ("evidence it happened", "supporting evidence", "budget information", "related, but indirect" and "probably unrelated") as choices numbered 1 to 5, the suggested one marked and chosen, with what the chosen one means spelled out under them. **Confirm match** (`c`) applies the relationship you chose, **Reject** (`r`) turns the match down, and the next match opens either way. **Why matched** shows the reasons (for example "the text is a close match; same place: Kálvária tér") and any money figures mentioned.
+
+A commitment with matches, opened from another stage, offers **Review N matches**, which takes you to its first match here.
 
 Some cards also carry warnings in red or amber, and each one means something specific:
 
@@ -86,7 +91,7 @@ Some cards also carry warnings in red or amber, and each one means something spe
 
 Warnings never decide for you, and you can still accept a flagged passage, as long as you pick the relationship that's actually true. A budget decree line for street trees, for instance, is "budget information" and not "evidence it happened", because a money figure on its own doesn't prove anyone planted the trees.
 
-**Search again** runs the search one more time, which is handy after you've changed the asset owner or someone has added sources. Anything you've already decided on for this commitment is skipped, so you'll only see new matches.
+In *To search*, **Find evidence for all N** above the list starts a search for every commitment shown, and each row has its own **Find evidence**; a row whose search is running says **Searching…** until it finishes. **Search again**, on a commitment that was searched before, runs the search one more time, which is handy after you've changed the asset owner or someone has added sources. Anything you've already decided on for this commitment is skipped, so you'll only see new matches.
 
 ## The trail panel
 
