@@ -30,7 +30,7 @@ The tests only need one thing from you, which is `TEST_DATABASE_URL`, an owner l
 > [!WARNING]
 > Never point `TEST_DATABASE_URL` at a database you care about. The suite creates and drops databases on that server.
 
-CI (`.github/workflows/ci.yml`) runs the same two things on every pull request and every push to `main`: the pre-commit hooks, and `uv run pytest -q` against a pgvector service container. So if `make check` passes locally, CI should pass too.
+CI (`.github/workflows/ci.yml`) runs the same things on every pull request and every push to `main`: the pre-commit hooks, `uv run pytest -q` against a pgvector service container (it includes the architecture test that keeps the layers in order), and for the frontend its lint, [knip](https://knip.dev/) (no unused files or dependencies), its tests, the build, and a check that the generated API types match the API. So if `make check` passes locally, CI should pass too.
 
 ## How a change lands
 

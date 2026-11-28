@@ -4,13 +4,13 @@ The review workspace is the one screen where people confirm promises and judge e
 
 Here's the workspace on the Józsefváros deployment:
 
-![The review workspace: sidebar with the review stages and their counts, search and type filter, and the table of commitments grouped by kind](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/workspace.png)
+![The review workspace: the stage tabs and search at the top, the list of commitments in page order on the left, and on the right the selected one with its quote and the strategy page it was read from, the quote marked](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/workspace.png)
 
-The sidebar on the left lists the review stages with live counts, and below them are **Ingest** (disabled while a strategy is being read, or without the review key), a **Glossary** of terms from the documents and **Settings** (review key, reading language and colour scheme). The bar along the top shows the current stage, the search box and type filter, and the progress of any running job.
+The bar along the top holds the stages, in the order a commitment travels: *To confirm*, *To search*, *To review*, *Done* and *Rejected*, each with how many wait there, and *All* for everything except rejected rows. Beside them are the search box (it matches title, text and code), **Ingest**, the **Glossary**, **Shortcuts** and **Settings** (review key, reading language and colour scheme). On a narrow screen the actions show only their icons, and on a phone the stages are one row you can scroll sideways. While a strategy is being read or evidence is being searched, the bar shows the progress.
 
-The search box matches title, text and code, the type filter narrows to objectives, targets, measures or indicators, and a line under them reminds you of the keyboard shortcuts. *All* shows everything except rejected rows, and clicking a stage narrows the table to just that stage. The current filter is kept in the URL (`/?stage=review&type=measure`), so you can bookmark a view or send it to someone.
+Under the bar, the list on the left shows the commitments in the order of the strategy, by page. Each row has its page, its title and, under the title, the quote that makes it a commitment, so most rows can be judged without opening them. The tabs above the list narrow it to one kind (objectives, targets, measures or indicators); they only appear when there is more than one kind to choose from. The stage and kind are kept in the URL (`/?stage=review&type=measure`), so you can bookmark a view or send it to someone.
 
-The table has one collapsible section per kind, with columns for the *Commitment*, its *Stage*, its *Evidence* (a ✓ with the number of accepted sources, plus "N to review"), the *Page* in the strategy and the *Goal* (target value and deadline, like "500 fa by 2027"). A `▶` marks the row the keyboard is on. Clicking a row opens it in the detail pane on the right, and you can drag the divider to make the pane wider.
+Clicking anywhere on a row opens it in the pane on the right, and the first row opens by itself. You can drag the divider between the two to make either wider. On a phone the pane opens as a sheet over the list.
 
 One row can actually stand for several **source mentions**. When the same title and type turn up on several pages, say a heading and its fact sheet, they're grouped into one row, and a *Source mention* picker in the detail pane lets you step through them. Confirm and reject act on whichever mention is showing.
 
@@ -50,26 +50,29 @@ Once you get going, the keyboard is a lot faster than the mouse:
 | `r` | reject the current row (in *To confirm*) |
 | `s` | start an evidence search for the current row (in *To search*) |
 | `/` | jump to the search box |
+| `?` | show this list (also under **Shortcuts** in the top bar) |
+
+After you confirm or reject a row, the next one opens, so you can work down the list without the mouse. A second press while a decision is still being saved is ignored, so a mention is never decided twice.
 
 ## Confirming promises
 
-When you pick a row in *To confirm*, the detail pane shows its type and stage chips, a link to the strategy PDF at the right page (if the document has a URL), an optional **In plain English** card (more on that below) and the quote itself under **The strategy says**:
+When you pick a row in *To confirm*, the pane shows a line with its type, its code and the page (a link to the strategy PDF at that page), the title, the quote, the **Confirm**, **Reject** and **Edit** buttons, and under them the strategy's own page with the quote marked in yellow. The page scrolls to the marked lines by itself. If the strategy's server can't be read, the PDF's own viewer takes its place; if the quote's words can't be found in the page's text, the page says so instead of marking a guess. An optional **In plain English** note (more on that below) sits under the buttons.
 
 ![The detail pane for a candidate in To confirm: chips, the source mention picker, the quote and the Confirm and Reject buttons](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/confirm.png)
 
 You only have to answer one question here: is this a promise **this municipality** made? If it's a goal, a measure, a target or an indicator, **Confirm** it with `c`. For example, "2027-ig 500 új utcafát ültetünk" ("by 2027 we'll plant 500 new street trees") is a target. Everything else gets **Reject** (`r`). That covers background facts and statistics ("a kerület lakossága 76 000 fő", "the district has 76,000 residents"), EU or national commitments the district only mentions, headings that just help you navigate the document, and duplicates of something you've already confirmed. Keep in mind that confirming says nothing about whether the work got done. That's what the evidence is for.
 
-If the machine got the details a bit wrong, open **Edit before confirming**. There you can fix the *Type*, shorten the *Title* or attach the commitment to a parent (*Part of*), like a measure under its objective, and then click **Save as commitment**.
+If the machine got the details a bit wrong, open **Edit**. There you can fix the *Type*, shorten the *Title* or attach the commitment to a parent (*Part of*), like a measure under its objective, and then click **Save as commitment**.
 
-Sometimes you'll see a grey **Unclear** chip with "We couldn't re-find this quote on the page". That means the receipt didn't check out, and the system won't let you confirm the candidate.
+Sometimes you'll see "We couldn't re-find this quote on the page" in red. That means the receipt didn't check out, and the system won't let you confirm the candidate.
 
 ## Reviewing matches
 
-In *To review*, each suggested match is a card, best score first:
+In *To review*, the suggested matches are listed best score first. Each one is laid out to be compared with the commitment above it:
 
 ![A match card: score, suggested relationship, source type, linked source, status sentence, quoted passage and the Details section with the reasons and relationship picker](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/match-card.png)
 
-The chips at the top show the score (0 to 1), the suggested relationship ("evidence it happened", "supporting evidence", "budget information", "related, but indirect" or "probably unrelated") and the kind of source ("Strategy / report" or "Project / update"). Under them is the source's title, which links out in a new tab, with its publisher and publication date. Then comes a status sentence like "This source says the work was completed." and the quoted passage itself. Expanding **Details** shows *Why Paper Trail matched it* (for example "the text is a close match; same place: Kálvária tér"), any money figures mentioned, and a **Relationship** picker that explains each choice. Whatever relationship you pick there gets applied when you click Confirm.
+At the top is the source's title, which links out in a new tab, with its publisher, publication date and kind ("Strategy / report" or "Project / update"). Under it the **Match score** shows how close the match is, as a bar. Then comes a status sentence like "This source says the work was completed." and the quoted passage itself. **How does it relate?** lists every relationship ("evidence it happened", "supporting evidence", "budget information", "related, but indirect" and "probably unrelated"), with the suggested one marked and pre-selected; the one you pick is applied when you click **Confirm match**. **Why matched** shows the reasons (for example "the text is a close match; same place: Kálvária tér") and any money figures mentioned.
 
 Some cards also carry warnings in red or amber, and each one means something specific:
 
@@ -87,21 +90,19 @@ Warnings never decide for you, and you can still accept a flagged passage, as lo
 
 ## The trail panel
 
-Once a commitment has accepted evidence, the detail pane shows its **Paper trail**:
+Once a commitment has accepted evidence, the pane shows its **Paper trail**, drawn as a trail: a line down the side with a step for each kind of evidence.
 
-![The trail panel of a done commitment: asset owner picker, money on record, the budget figures and the accepted sources grouped by relationship](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/trail-panel.png)
-
-It opens with a summary line (kind, deadline, target and who's responsible) and the status the sources report, like **Source says: completed**, which is only ever taken from accepted "evidence it happened" sources. Then comes the **Asset owner** picker, where you can choose the district municipality, the city government, the water utility, district heating or the national government. Changing it changes which sites the next search covers. **Money on record** lists the budget states that were found and whether spending is confirmed. After that, the evidence is grouped into *Implementation*, *Supporting*, *Budget* and *Probably unrelated*. The panel finishes with **Audit findings** in red and **Still missing** in amber, which are the gaps. [[Accountability-Rules]] explains where the warnings and findings come from.
+It opens with a summary line (kind, deadline, target and who's responsible) and the status the sources report, like **Source says: completed**, which is only ever taken from accepted "evidence it happened" sources. Then comes the **Asset owner** picker, where you can choose the district municipality, the city government, the water utility, district heating or the national government. Changing it changes which sites the next search covers. **Money on record** lists the budget states that were found and whether spending is confirmed. After that come the steps of the trail: *Implementation*, *Supporting*, *Budget* and *Probably unrelated*, then **Audit findings** (marked in red) and **Still missing**, which are the gaps. [[Accountability-Rules]] explains where the warnings and findings come from.
 
 ## Bulk actions
 
-When you've read through a batch of rows, you can handle them together. Tick them with the table checkboxes or `x`, and a bar appears with whatever actions fit the stages you picked. For *To confirm* rows it offers **Confirm N** and **Reject**, which act on every open mention in those rows using the suggested type and title. Every receipt is checked before anything gets written. For *To search* rows, **Find evidence N** queues one search job per commitment. For *To review* rows, **Confirm matches** and **Reject** act on every pending match, each with its suggested relationship. **Clear** empties the selection.
+When you've read through a batch of rows, you can handle them together. Tick them with the checkboxes (a click anywhere in the checkbox column counts) or `x`, and the actions that fit the stages you picked appear on the line above the list. For *To confirm* rows it offers **Confirm N** and **Reject**, which act on every open mention in those rows using the suggested type and title. Every receipt is checked before anything gets written. For *To search* rows, **Find evidence N** queues one search job per commitment. For *To review* rows, **Confirm matches** and **Reject** act on every pending match, each with its suggested relationship. **Clear** empties the selection.
 
 Be careful with bulk confirm, since it trusts the machine's suggested type and title. It's meant for rows you've actually read, not for emptying the queue.
 
 ## English or the original
 
-The reading-language choice in **Settings** switches what language the workspace's text is shown in. In **English**, rows that have a **note** show a plain-English title marked with an **AI** chip, with the original underneath ("ORIGINAL ..."), and rows without a note show the original with "not translated yet". **Hungarian** (or whatever the profile's language is) shows only the source text.
+The reading-language choice in **Settings** switches what language the workspace's text is shown in. In **English**, rows that have a **note** show a plain-English title marked **AI**, with the original underneath, and rows without a note show the original with "not translated yet". **Hungarian** (or whatever the profile's language is) shows only the source text.
 
 Those notes are written ahead of time by the project's own LLM (`python -m paper_trail.maintenance notes generate`, see [[Reference]]). A note also adds the **In plain English** card with a summary and "AI suggests: accept / reject / unsure". The card says it's only a suggestion and that you decide, and it really is just that.
 
@@ -109,11 +110,11 @@ The **Glossary** button and the "what does M1.2 mean?" hint under a title explai
 
 ## The review key
 
-On a deployment with a review key, every change (confirm, reject, search, ingest, changing the owner) needs it. Open **Settings** in the sidebar, paste the key into *Review key* and save. It's remembered in this browser only, so you only enter it once. Without it the app is read-only: a banner says so, and the confirm, reject, search and ingest buttons are disabled. Saving an empty key clears it again. The key is one shared password for the whole team, not a personal account, so ask your operator for it.
+On a deployment with a review key, every change (confirm, reject, search, ingest, changing the owner) needs it. Open **Settings** in the top bar, paste the key into *Review key* and save. It's remembered in this browser only, so you only enter it once. Without it the app is read-only: a note above the decision buttons says so, and the confirm, reject, search and ingest buttons are disabled. Saving an empty key clears it again. The key is one shared password for the whole team, not a personal account, so ask your operator for it.
 
 ## Reading a strategy in
 
-To add a new strategy, click **Ingest** in the sidebar. Pick a PDF from the server's document folder (you'll get a list, or a filename box if the folder is empty) and give it a *Title*, which is required, like "Józsefváros klímastratégia 2021". Fill in the *Publisher*, like "Józsefvárosi Önkormányzat", and an *Official URL* if you have one. The URL is optional, but it's worth adding, because then the detail pane can link straight to the right page of the PDF. **Start reading** queues the job and the top bar shows progress. If a page can't be read after a few tries it's skipped and named in the progress. A long strategy can take quite a few minutes, and when it's done the new candidates appear in *To confirm*.
+To add a new strategy, click **Ingest** in the top bar. Pick a PDF from the server's document folder (you'll get a list, or a filename box if the folder is empty) and give it a *Title*, which is required, like "Józsefváros klímastratégia 2021". Fill in the *Publisher*, like "Józsefvárosi Önkormányzat", and an *Official URL* if you have one. The URL is optional, but it's worth adding, because then the detail pane can link straight to the right page of the PDF. **Start reading** queues the job and the top bar shows the progress. If a page can't be read after a few tries it's skipped and named in the progress. A long strategy can take quite a few minutes, and when it's done the new candidates appear in *To confirm*.
 
 ## Labelling well
 

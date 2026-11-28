@@ -65,7 +65,7 @@ The second command should print `imported hu`. That **language profile** is what
 make dev
 ```
 
-This runs `uvicorn paper_trail.api.app:app` with auto-reload on port 8000. That serves the REST API, and it also serves the review app once you've built it (`make frontend-build`, which needs Node 22). Open **http://localhost:8000** and you should see a sidebar with the review stages, *Ingest*, *Glossary* and *Settings*, next to an empty page that says there's nothing to review yet. If you're working on the frontend itself, run `make frontend-dev` in a second terminal and open the Vite dev server instead; it proxies `/api` to port 8000 and reloads on every edit.
+This runs `uvicorn paper_trail.api.app:app` with auto-reload on port 8000. That serves the REST API, and it also serves the review app once you've built it (`make frontend-build`, which needs Node 22). Open **http://localhost:8000** and you should see a top bar with the review stages, the search box, *Ingest*, *Glossary*, *Shortcuts* and *Settings*, above an empty page that says there's nothing extracted yet. If you're working on the frontend itself, run `make frontend-dev` in a second terminal and open the Vite dev server instead; it proxies `/api` to port 8000 and reloads on every edit.
 
 Two other addresses are worth a peek while you're here. http://localhost:8000/api/meta shows what this instance is running (embedder, search provider, whether an LLM is configured and whether a review key is needed), and http://localhost:8000/docs is the interactive API documentation.
 

@@ -13,7 +13,7 @@ Settings are environment variables, or lines in a gitignored `.env` file in the 
 | `PROCESS_ROLE` | `api` | `api` / `worker` | which process this is; the worker refuses to run unless it's `worker` |
 | `JOB_MODE` | `internal` | `external` | `internal`: jobs run in a thread pool inside the app (development). `external`: the app only queues jobs in Postgres for the worker |
 | `REVIEW_KEY` | empty | a secret (empty for the worker) | shared secret for every change. Empty means open review (fine locally) |
-| `DEPLOYMENT` | empty | - | a badge in the workspace's sidebar, e.g. the municipality's name |
+| `DEPLOYMENT` | empty | - | a label beside the name in the workspace's top bar, e.g. the municipality's name |
 | `API_ORIGINS` | empty | - | comma-separated CORS origins for *other* clients of the REST API; the workspace is same-origin and doesn't need it |
 
 ### Documents and language
@@ -86,7 +86,7 @@ The deployment's own `.env` (passwords, domain, Goethe key and so on) is covered
 | `make frontend-build` | `npm ci` and build the review app into `frontend/dist` |
 | `make api-types` | regenerate `frontend/openapi.json` and `frontend/src/api/schema.d.ts` after changing the API |
 | `make test` | `uv run pytest -q`; needs `TEST_DATABASE_URL` |
-| `make check` | what CI gates on: the tests, then `uvx pre-commit run --all-files` (ruff, uv-lock), then the frontend's lint, tests and build |
+| `make check` | what CI gates on: the tests (including the architecture test), then `uvx pre-commit run --all-files` (ruff, uv-lock), then the frontend's lint, tests and build (CI also runs knip) |
 | `make fmt` | run the pre-commit fixers |
 | `make clean` | remove `.pytest_cache`, `.ruff_cache`, `frontend/dist` |
 
