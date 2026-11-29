@@ -170,7 +170,7 @@ docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddy
 
 ### No port forwarding? Use a Cloudflare Tunnel
 
-If your domain's DNS is on Cloudflare but you can't (or don't want to) open ports on your router, a [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) gets you a real domain anyway, and that's how the Józsefváros deployment runs right now at https://paper-trail.jismailov.com. The server opens an outgoing connection to Cloudflare, Cloudflare handles TLS on its side, and visitors' requests come back down that connection to the app. `expose.yml` publishes the app on the server's localhost only, so the tunnel is the one way in, and Caddy stays off.
+If your domain's DNS is on Cloudflare but you can't (or don't want to) open ports on your router, a [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) gets you a real domain anyway. The server opens an outgoing connection to Cloudflare, Cloudflare handles TLS on its side, and visitors' requests come back down that connection to the app. `expose.yml` publishes the app on the server's localhost only, so the tunnel is the one way in, and Caddy stays off.
 
 Setting it up takes one browser login and a few commands with the official `cloudflared` package:
 

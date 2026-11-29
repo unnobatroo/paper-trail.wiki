@@ -16,6 +16,22 @@ Clicking anywhere on a row opens it in the pane on the right, and the first row 
 
 One row can actually stand for several **source mentions**. When the same title and type turn up on several pages, say a heading and its fact sheet, they're grouped into one row, and a *Source mention* picker in the detail pane lets you step through them. Confirm and reject act on whichever mention is showing.
 
+## What the colours mean
+
+Each colour means one thing everywhere in the app, and always sits next to a word that says it:
+
+| Colour | Means |
+|---|---|
+| green | done, confirmed, "evidence it happened", completed; the **Confirm** buttons |
+| red | rejected, **Reject**, cancellations, audit findings |
+| amber | needs your attention: a decision (*To confirm*), a gap, an indirect relationship |
+| blue | information or work in progress: *To search*, Searching…, supporting evidence, money, plans |
+| violet | *To review*: a judgement in progress |
+| grey | metadata, background material, "probably unrelated" |
+| yellow | only the marker on the strategy's page |
+
+The stage tabs carry their colour as a dot, and in *Done* each row says what its sources report ("Says: completed") in that report's colour.
+
 ## How a commitment moves
 
 Every row is in one stage, and your clicks move it along:
