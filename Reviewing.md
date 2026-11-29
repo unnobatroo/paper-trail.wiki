@@ -30,7 +30,7 @@ Each colour means one thing everywhere in the app, and always sits next to a wor
 | grey | metadata, background material, "probably unrelated" |
 | yellow | only the marker on the strategy's page |
 
-The stage tabs carry their colour as a dot, and in *Done* each row says what its sources report ("Says: completed") in that report's colour.
+Each stage tab has its own icon in its colour (an inbox for *To confirm*, a magnifier for *To search*, scales for *To review*, a tick for *Done*, a no-entry sign for *Rejected*), and in *Done* each row says what its sources report ("Says: completed") in that report's colour.
 
 ## How a commitment moves
 
@@ -87,11 +87,11 @@ Sometimes you'll see "We couldn't re-find this quote on the page" in red. That m
 
 ## Reviewing matches
 
-*To review* works match by match. The list holds one row per suggested match, under the commitment it was found for, with the source, the relationship the matcher suggests and how close the match is, best first. Opening a match puts the two side by side:
+*To review* works match by match. The list holds one row per suggested match, under the commitment it was found for, with the source, the relationship the matcher suggests and how close the match is, best first. Opening a match shows the two together, side by side when the details pane is wide enough and one above the other when it isn't:
 
 ![Reviewing a match: the list of matches under their commitments on the left; on the right what the strategy promised beside what the source says, the five relationships to choose from and the Confirm match and Reject buttons](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/match-card.png)
 
-**The strategy promised** shows the commitment and its quote; **The source says** shows the source's title (it links out in a new tab), its publisher, date and kind ("Strategy / report" or "Project / update"), a status sentence like "This source says the work was completed." and the passage itself, cut to a few lines with **Show all** when it's long. **How does it relate?** offers the five relationships ("evidence it happened", "supporting evidence", "budget information", "related, but indirect" and "probably unrelated") as choices numbered 1 to 5, the suggested one marked and chosen, with what the chosen one means spelled out under them. **Confirm match** (`c`) applies the relationship you chose, **Reject** (`r`) turns the match down, and the next match opens either way. **Why matched** shows the reasons (for example "the text is a close match; same place: Kálvária tér") and any money figures mentioned.
+**The strategy promised** shows the commitment and its quote; **The source says** shows the source's title (it links out in a new tab), its publisher, date and kind ("Strategy / report" or "Project / update"), a status sentence like "This source says the work was completed." and the passage itself, cut to a few lines with **Show all** when it's long. **How does it relate?** offers the five relationships ("evidence it happened", "supporting evidence", "budget information", "related, but indirect" and "probably unrelated") as cards numbered 1 to 5, one per line, each with what it means spelled out under it and the suggested one marked and chosen. **Confirm match** (`c`) applies the relationship you chose, **Reject** (`r`) turns the match down, and the next match opens either way. These buttons stay pinned to the bottom of the pane, however long the passage is. **Why matched** shows the reasons (for example "the text is a close match; same place: Kálvária tér") and any money figures mentioned.
 
 A commitment with matches, opened from another stage, offers **Review N matches**, which takes you to its first match here.
 
