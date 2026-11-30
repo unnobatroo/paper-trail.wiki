@@ -16,6 +16,7 @@
 **Explanation**
 
 - [[How it works|How-It-Works]]
+- [[Evidence search redesign (proposal)|Evidence-Search-Redesign]]
 - [[Accountability rules|Accountability-Rules]]
 - [[Models]]
 
