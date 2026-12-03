@@ -131,7 +131,7 @@ These are safe to rebuild.
 |---|---|
 | `jobs` | the durable queue: kind, payload, status, progress, result, leases, heartbeats, attempts and next try time |
 | `pages` | fetched page text by URL, fetched once |
-| `chunks` | passage text, its embedding (`vector(1024)`, HNSW index), lemma text and full-text index, keyed per embedding model |
+| `chunks` | passage text, its embedding (`vector(1024)`, HNSW index) and its stems (`lexical`, in the language profile's text search config, GIN index), keyed per embedding model |
 | `document_ingest_misses` | how many runs in a row each page of a document came back unreadable, per extractor configuration (model, `max_tokens`, window size) and `content_sha`. After 3, ingest stops asking for the page and says so in the job's progress. Request failures don't count, a successful read deletes the row, and `maintenance reset` clears the table |
 | `readiness_probe` | written and rolled back by `GET /readyz` to prove the API can still write |
 | `document_ingest_pages` | the pages an extractor has finished reading, per document, per extractor (model and prefilter) and per `content_sha`, the SHA-256 of the PDF bytes. A page is recorded in the same transaction as its candidates, so a retried job resumes where it stopped. A page whose model answer was unusable, or that has no text, is not recorded and is read again next run, up to the retry cap below. A revised PDF at the same URL gets new checkpoints, while rows from before the digest existed (empty `content_sha`) still count for any content |

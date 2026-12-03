@@ -24,7 +24,7 @@ flowchart LR
 | Embeddings | `Qwen/Qwen3-Embedding-0.6B` | GPU, Goethe | turns passages and queries into vectors for similarity search |
 | Reranker | `paper-trail/bge-reranker-v2-m3-bf16` | GPU, Goethe | re-scores the top 20 passages against the commitment |
 | Entities | GLiNER `urchade/gliner_multi-v2.1` | CPU, worker | finds organisations, streets, squares, parks and dates in a passage |
-| Hungarian language | huSpaCy `hu_core_news_lg` 3.8.1 | CPU, worker | lemmas for keyword search ("fákat" becomes "fa"), plus organisations, places and dates |
+| Hungarian language | huSpaCy `hu_core_news_lg` 3.8.1 | CPU, worker | organisations, places and dates in a matched passage. Keyword search stems with Postgres instead: better on the benchmark and no CPU cost while indexing |
 | PDF parsing | Docling | CPU, worker | layout, tables and OCR, with pypdf as the fallback |
 
 The extraction LLM has a side job too. It writes the optional plain-English notes on queue items (`maintenance notes generate`), and each note is labelled with the model that wrote it. There's also machine translation, but only in development: `POST /api/translate` calls the Hugging Face inference API (`opus-mt-<language>-en`) when `HF_TOKEN` is set. It's switched off in production, where reviewers have to read the source itself.

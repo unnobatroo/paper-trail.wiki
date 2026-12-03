@@ -24,7 +24,7 @@ Settings are environment variables, or lines in a gitignored `.env` file in the 
 | `SOURCE_LANGUAGE` | `hu` | - | code of the language profile to load from the database |
 | `BASELINE_YEAR` | guessed | - | strategy year; evidence published earlier can only be background. Unset: the earliest `/YYYY/MM/` in a document URL |
 | `PARSER` | `pypdf` | `docling` | PDF reader. `docling` adds layout, tables and OCR on the CPU (needs the `parsing` extra); pypdf stays the fallback |
-| `NLP` | `rules` | `huspacy` | `huspacy` adds Hungarian lemmas for keyword search and passage entities (needs the `hungarian` extra and the model wheel). `rules` uses Postgres full-text search with the profile's text config |
+| `NLP` | `rules` | `huspacy` | `huspacy` adds passage entities (needs the `hungarian` extra and the model wheel). Keyword search always stems with Postgres, in the profile's text config |
 | `NER` | `none` | `gliner` | `gliner`: GLiNER finds organisations, places and dates (needs `uv sync --extra ner`, the worker image has it). `none`: only bare years |
 | `MAX_DOC_CHARS` | `4000000` | - | emergency size limit per fetched document; longer text is cut and a warning shown |
 
@@ -50,6 +50,8 @@ Settings are environment variables, or lines in a gitignored `.env` file in the 
 | `RERANK_API_KEY` | unset | Goethe key | its key |
 | `RERANK_MODEL` | `BAAI/bge-reranker-v2-m3` | `paper-trail/bge-reranker-v2-m3-bf16` | model id the rerank server knows |
 | `RERANK_K` | `20` | - | passages sent to the reranker (1 to 20) |
+| `TYPESAFE_API_KEY` | unset | set | TypeSafe's Jev answers whether a commitment can be checked and how each found passage relates to it. Unset: every commitment is searched and the rules suggest the relationship. Server-side only |
+| `JUDGE_MODEL` | `jev-1.14.0` | - | the Jev model |
 | `RERANK_BATCH` | `2` | `20` | passages per rerank request (1 to 20); a GPU server takes all 20 at once |
 | `LLM_BASE_URL` | unset | `https://goethe:8443/v1` | OpenAI-compatible chat endpoint for extraction and notes. Unset: nothing is extracted |
 | `LLM_API_KEY` | unset | Goethe key | its key |
@@ -108,6 +110,9 @@ A few features need optional dependency groups: `uv sync --extra parsing` for Do
 | `source list` | print the registry with each source's owner |
 | `profile import FILE` | load a language profile JSON (validated first). Examples: `tests/fixtures/profiles/hu.json`, `en.json` |
 | `profile export CODE` | print a stored profile as JSON |
+| `corpus list HOST` | queue listing every URL a site's sitemaps and feeds name, with each one's kind and date (cheap) |
+| `corpus build HOST [--batches N] [--size S]` | queue reading the next listed documents, newest first and taking turns across kinds, since the strategy's year; small batches so evidence searches get their turn |
+| `corpus status [--host HOST]` | how many of each site's documents are listed, indexed, failed or skipped |
 | `notes import FILE` | load notes from a JSONL file, one note per line (all lines validated first) |
 | `notes generate [--links] [--redo] [--limit N]` | have the LLM write notes for unreviewed candidates (and links with `--links`); needs the extraction phase |
 
@@ -123,7 +128,7 @@ The job worker itself starts with `python -m paper_trail.worker`, and it needs `
 | `scripts/ml/eval_extraction.py --gold FILE --docs DIR --base-url URL --model M --key-file K [--ca CRT] [--concurrency N] [--out FILE] [--dump FILE] [--baseline FILE]` | score an LLM extractor per document; `--baseline` is the ship gate ([[Models]]) |
 | `scripts/ml/eval_silver_pages.py --labels FILE --sample FILE --base-url URL --model M [--lang hu] [--out FILE]` | score the extractor page by page against hand-labelled pages (positive, negative, uncertain), with Wilson intervals |
 | `scripts/ml/eval_cpr_targets.py --parquet FILE --base-url URL --model M [--split dev\|test\|all] [--out FILE]` | score target detection on Climate Policy Radar's national-climate-targets passages against a regex baseline, with bootstrap intervals; the geography-grouped test half is for one final run |
-| `scripts/ml/benchmark_retrieval.py CORPUS [--model M] [--base-url U] [--rerank-url U] [--huspacy] [--k N]` | recall and MRR of the hybrid index on labelled passages (`DATABASE_URL` = a scratch database) |
+| `scripts/ml/benchmark_retrieval.py CORPUS [--model M] [--base-url U] [--rerank-url U] [--ts-config C] [--k N]` | recall and MRR of the hybrid index on labelled passages (`DATABASE_URL` = a scratch database) |
 | `scripts/ml/finetune/build_dataset.py --doc ID=PDF --out FILE [--holdout ID] [--gold FILE]` | turn review decisions into training examples |
 | `scripts/ml/finetune/lora_job.py BASE DATASET OUT_REPO` | LoRA fine-tune as a Hugging Face Job; `OUT_REPO` = `-` for a smoke run |
 | `scripts/ml/quantize/build_calibration.py EXPORT_DIR OUT` | pick 512 calibration passages |
