@@ -3,24 +3,24 @@
 - [[Home]]
 - [[Concepts]]
 
-**Tutorial**
+#### Tutorial
 
 - [[Getting started|Getting-Started]]
 
-**How-to guides**
+#### How-to guides
 
 - [[Reviewing]]
 - [[Deployment]]
 - [[Contributing]]
 
-**Explanation**
+#### Explanation
 
 - [[How it works|How-It-Works]]
-- [[Evidence search redesign (proposal)|Evidence-Search-Redesign]]
 - [[Accountability rules|Accountability-Rules]]
 - [[Models]]
+- [[Evidence search redesign|Evidence-Search-Redesign]]
 
-**Reference**
+#### Reference
 
 - [[Reference]]
 - [[Database]]

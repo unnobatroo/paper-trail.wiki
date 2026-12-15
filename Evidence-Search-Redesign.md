@@ -1,37 +1,91 @@
-# Evidence search redesign (proposal)
+This page describes the redesign of the evidence search: learn each official
+source once, then match commitments against it, instead of running a web search
+per commitment. It's meant to work for any municipality or public body in any
+language. Phase 1 is mostly built; the table under [Status](#status) shows what
+is and isn't.
 
-Status: **proposal**, nothing here is built yet. It replaces "a web search per commitment" with "learn the official sources once, then match commitments against them", and it is meant to work for any municipality or public body in any language: point the platform at a website, give it a strategy PDF.
+## Why the search is changing
 
-## Why
+A run on Józsefváros in November 2026 (50 commitments; 125 commitment-source
+pairs, labeled by an AI model in
+`data/eval/discovery-judged-by-claude.jsonl`) showed these problems:
 
-Measured on the Józsefváros run (November 2026, 50 commitments, 125 commitment–source pairs judged one by one; the labels are an AI's, marked as such in `data/eval/discovery-judged-by-claude.jsonl`):
-
-- about **1 in 4** sources found was real evidence (33 of 125), **1 in 4** related but indirect (32), and **half was noise** (60): staff pages, job ads, cookie banners, bylaws, the strategy quoting itself
-- **17 of 50** commitments found nothing at all, mostly because they are goals or visions ("A2.3 Thematic goal: healthy people"), not something anyone could have done
-- the best evidence came from a few official collections: the municipality's own yearly reports on its climate action plan, council decisions, and project pages with status and cost
-- a search engine per commitment is slow, differs run to run, and rate-limits us; matches built up over repeated runs, which made old and new hard to compare
-- choosing the relationship (evidence it happened, supporting, budget, indirect, unrelated) is done by rules on similarity and shared names: the weakest step, and a reviewer who doesn't read the language can't check it
+- About one in four sources found was real evidence (33 of 125), one in four
+  was related but indirect (32), and half was noise (60): staff pages, job ads,
+  cookie banners, bylaws, and the strategy quoting itself.
+- 17 of 50 commitments found nothing, mostly because they're goals or visions,
+  such as "A2.3 Thematic goal: healthy people," not actions anyone could take.
+- The best evidence came from a few official collections: the municipality's
+  yearly reports on its climate plan, council decisions, and project pages with
+  status and cost.
+- A web search per commitment is slow, varies from run to run, and is
+  rate-limited.
+- Rules on similarity and shared names chose the relationship. That was the
+  weakest step, and a reviewer who doesn't read the language can't check it.
 
 ## The design
 
-1. **Onboard a source from its URL.** Read `robots.txt`, its sitemaps, feeds and any public content API (WordPress, Drupal and similar), and collect the site's documents into a corpus: decisions, reports, project pages, tenders, news. Polite: robots.txt, a low request rate, a size cap. A multilingual model labels each document's kind, so nothing depends on one site's folder names.
-2. **Match against the corpus, not the web.** Index the corpus once (meaning vectors plus a keyword index), then retrieve and rerank per commitment. Web search remains an optional fallback for what the corpus doesn't hold.
-3. **Search only checkable commitments.** A model marks what was read from a strategy as a commitment (something that can be done and checked) or a goal, vision or heading. Only commitments are searched.
-4. **Judge with atomic questions, decide in code, explain in English.** A decision model (TypeSafe's Jev) answers small, observable questions about the commitment and the passage, each a yes/no probability: does the passage name the same project or place? does it report work done? does it decide or fund it? is it only a plan, an idea or a proposal? A table in code turns those answers into the relationship (evidence it happened, supporting, budget, indirect, unrelated), so the rule is visible and testable, and answers between the thresholds (0.3 to 0.7) go to a language model, which also writes a short explanation in English with the quote translated. A person still confirms; nothing is evidence until they do.
-5. **Languages are configuration.** Retrieval and reranking are multilingual already. Per language: Postgres stemming for keyword search (it beat huSpaCy lemmas on the Hungarian benchmark, and costs nothing to index); the language profile's word lists drafted by a model and checked by a person; strategy extraction by a general multilingual model where no fine-tuned one exists.
+The redesign has five parts:
+
+1. Onboard a source from its URL. Read `robots.txt`, sitemaps, and feeds, and
+   collect the site's documents into a corpus: decisions, reports, project
+   pages, tenders, and news. Stay polite: obey robots.txt and its crawl delay,
+   keep the request rate low, and cap document size.
+2. Match against the corpus. Index the corpus once (vectors and a keyword
+   index), then retrieve and rerank per commitment. Web search remains for what
+   the corpus doesn't hold.
+3. Search only checkable commitments. A model marks whether a commitment names
+   something that can be done and checked, or is a goal, vision, or heading.
+4. Judge with small questions, and decide in code. A decision model (TypeSafe's
+   Jev) answers yes-or-no questions about each match: same project or place,
+   work done, a decision or contract, only a plan. A table in code turns the
+   answers into the relationship. Unsure matches are marked for a closer look,
+   and a person still confirms every one.
+5. Treat languages as configuration. Retrieval and reranking are multilingual.
+   Per language: Postgres stemming for keyword search, the language profile's
+   word lists (drafted by a model, checked by a person), and a general
+   multilingual model for extraction where no fine-tuned one exists.
+
+## Status
+
+Phase 1 is Józsefváros on the new design.
+
+| Part | State | Notes |
+|---|---|---|
+| Onboarding | Built (#74) | Lists 33,177 URLs across three sites in about 80 seconds. Reads 18 documents a minute after #73. Navigation pages are skipped; a subdomain is its own site. |
+| Corpus matching | Built (#75) | Every search also searches the corpus. Its benefit isn't measured yet: the full corpus since 2021 (about 18,000 documents) hasn't been built. |
+| Checkable filter | Built (#76) | Keeps 48 of 50 checkable commitments and skips 28 of 40 that aren't (held out: 17 of 17 and 10 of 13). |
+| Judge | Built (#72) | Of the matches it keeps, 94% are useful, against 63% with the reranker alone. |
+| Explanations in English | Not built | Unsure answers aren't yet passed to a language model for a written explanation. |
+| Keyword stemming | Built (#73) | Beat huSpaCy lemmas on the retrieval benchmark (reranked nDCG@10 0.568 against 0.513) and made indexing about seven times faster. |
+| Back-to-back comparison | Not done | Needs the full corpus build. |
 
 ## Phases
 
-1. **Józsefváros on the new design**: onboarding, corpus matching, the checkable-commitment filter, the judge with English explanations; measured against the 125 labelled pairs and a fair back-to-back comparison with today's search.
-2. **A second city in another language**, with a public climate plan and a reasonable website: it must work without code changes, only configuration.
-3. **Self-service**: "add a source (URL)" and "add a strategy (PDF)" in the app.
+1. Józsefváros on the new design, measured against the labeled pairs and in a
+   back-to-back comparison with the old search.
+2. A second city in another language, with a public climate plan and a usable
+   website. It must work with configuration only, no code changes.
+3. Self-service: add a source (URL) and add a strategy (PDF) in the app.
 
 ## Measuring
 
-Every change is scored on a labelled set: per method, how many of the relevant sources it finds (recall), how many of its matches are relevant (precision), and time per search. The AI labels are a start; a set of 50–100 pairs labelled by people who read the language (for example sustainability-policy researchers) is the yardstick to trust, one per new language.
+Every change is scored on a labeled set: for each method, the share of
+relevant sources it finds (recall), the share of its matches that are relevant
+(precision), and time per search. The AI labels are a start. The measure to
+trust is a set of 50 to 100 pairs labeled by people who read the language, such
+as sustainability-policy researchers, one per new language.
 
 ## Open questions
 
-- the judge as a hosted service sends public commitment and passage texts outside; fine for public documents, still a deployment choice
-- scanned PDFs need OCR, which a laptop can't run at a city's scale; a server can
-- a city's full archive is large (Józsefváros: 11,496 council decisions): corpus building runs as a background job with a cap, newest first
+These questions are still open:
+
+- The judge is a hosted service, so it receives public commitment and passage
+  texts. That's acceptable for public documents but remains a deployment
+  choice.
+- Scanned PDFs need OCR, which a laptop can't run at a city's scale; a server
+  can.
+- A city's full archive is large (Józsefváros has 11,496 council decisions).
+  Corpus building runs as background batches, newest first; about a third of
+  what it reads now is job postings and court notices, which the language
+  profile's `record_types` decide.

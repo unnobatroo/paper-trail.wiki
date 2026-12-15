@@ -1,18 +1,34 @@
-Want to change Paper Trail? Great. This page covers the few rules every change has to respect, the everyday development loop, how a change makes its way into `main`, and the house style for code and docs. You don't need to be an expert to contribute code, docs or labels, but you do need to care about the first section.
+This page covers the rules every change must respect, the development loop,
+how a change reaches `main`, and the style for code and documentation. You can
+contribute code, documentation, or labels without being an expert, but every
+change must respect the first section.
 
-## Rules that aren't up for debate
+## Rules every change must keep
 
-Paper Trail exists to be honest about what a city didn't do, so a change that weakens any of the following won't get merged.
+Paper Trail exists to report honestly what a city did and didn't do. A change
+that weakens any of these rules isn't merged:
 
-The most important rule is that a human always has the last word. The pipeline suggests things, but nothing enters the record until a person accepts it. That means no auto-acceptance, ever, and the worker's database login has to stay unable to write decisions. A person can only judge what they can check, though, so every claim has to be traceable too: a page and a verbatim quote for a promise, a URL and a passage for evidence. If it can't be quoted, it doesn't count.
+- A person has the last word. The pipeline suggests; nothing enters the record
+  until a person accepts it. There's no auto-acceptance, and the worker's
+  database login must stay unable to write decisions.
+- Every claim is traceable: a page and a verbatim quote for a promise, a URL and
+  a passage for evidence. If it can't be quoted, it doesn't count.
+- Budget states are never merged or added, currencies are never mixed, and
+  numbers are never invented.
+- Status comes from the text. "Completed" means a source said so, not that a
+  deadline passed.
+- Entities, money, status, and audit cues are read from the matched passage,
+  never the whole document.
+- Anything a machine wrote, such as notes, translations, and the judge's
+  answers, is labeled as machine-written and never decides anything.
 
-The same carefulness applies to money and status. Budget states are never merged or summed, currencies are never mixed and numbers are never made up. Status comes from the text, so "completed" means a source said so, not that a deadline passed. Entities, money, status and audit cues are read from the matched passage, never the whole document. And anything a machine wrote, like notes and translations, is labelled as machine-written and never decides anything.
+If your idea conflicts with one of these, open an issue before you write code.
+[[Accountability-Rules]] explains why each rule exists.
 
-If your idea sits awkwardly with one of these, open an issue before writing code. [[Accountability-Rules]] explains why each rule exists.
+## Set up once
 
-## The development loop
-
-You set things up once ([[Getting-Started]] has the longer version):
+Follow [[Getting-Started]] for the full setup. For testing, you also need a
+disposable database:
 
 ```sh
 make setup
@@ -23,56 +39,126 @@ export TEST_DATABASE_URL=postgresql://paper_trail:test-only@localhost:55433/pape
 uvx pre-commit install        # run the hooks on every commit
 ```
 
-After that, the loop is mostly about running the smallest useful check first. Start with the narrowest test file that covers your change, for example `uv run pytest tests/ml/test_extraction.py -q`, and run `make test` for the whole suite once that passes. Before you call anything done, run `make check`, which runs the tests and then the pre-commit hooks (ruff lint with fixes, plus a check that `uv.lock` matches `pyproject.toml`). `make fmt` lets the hooks fix whatever they can, and `make dev` gets you the app at http://localhost:8000 so you can try things in the browser.
-
-The tests only need one thing from you, which is `TEST_DATABASE_URL`, an owner login on a throwaway pgvector server. The suite migrates a template database once per run and gives every test its own fresh copy, so tests never see each other's data. They don't need API keys or the network either, because models are stubbed and search replays fixtures. If `TEST_DATABASE_URL` isn't set, the run stops right away and tells you to set it, and a test that only works with the real strategy PDF skips itself when the file isn't there.
-
+<!-- prettier-ignore -->
 > [!WARNING]
-> Never point `TEST_DATABASE_URL` at a database you care about. The suite creates and drops databases on that server.
+> Never point `TEST_DATABASE_URL` at a database you care about. The suite
+> creates and drops databases on that server.
 
-CI (`.github/workflows/ci.yml`) runs the same things on every pull request and every push to `main`: the pre-commit hooks, `uv run pytest -q` against a pgvector service container (it includes the architecture test that keeps the layers in order), and for the frontend its lint, [knip](https://knip.dev/) (no unused files or dependencies), its tests, the build, and a check that the generated API types match the API. So if `make check` passes locally, CI should pass too.
+## Run the checks
+
+Run the narrowest useful check first, then widen:
+
+1. Run the test file that covers your change, for example
+   `uv run pytest tests/ml/test_extraction.py -q`.
+2. Run `make test` for the whole suite.
+3. Before you call the work done, run `make check`. It runs the tests, the
+   pre-commit hooks (ruff, and a check that `uv.lock` matches
+   `pyproject.toml`), and the front end's lint, tests, and build.
+
+`make fmt` applies the hooks' fixes. `make dev` runs the app at
+<http://localhost:8000>.
+
+The suite migrates a template database once per run and gives every test a
+fresh copy, so tests never share data. It needs no API keys or network: models
+are stubbed and search replays fixtures. Without `TEST_DATABASE_URL`, the run
+stops and says so.
+
+CI (`.github/workflows/ci.yml`) runs the same checks on every pull request and
+every push to `main`, plus [knip](https://knip.dev/) for unused files and
+dependencies, and a check that the generated API types match the API. If
+`make check` passes locally, CI passes too.
 
 ## How a change lands
 
-For anything bigger than a typo, open an issue first, since agreeing on a direction is much cheaper before there's code. Then do one task per branch and one pull request per branch, branching from `main` and never committing to it directly. If one change builds on another, stack the second branch on the first and mention that in the PR.
+For anything larger than a typo, open an issue first; agreeing on a direction
+costs less before there's code.
 
-Keep the diff focused on the task, with no unrelated refactors or drive-by renames. A bug fix should come with a test that failed before the fix, and a feature should extend the existing test files where it fits (`tests/` mirrors `src/`). Database changes are always a new numbered file in `db/sql/` plus a new Alembic revision in `db/alembic/versions/`, and released files never get edited ([[Database]]).
+1. Branch from `main`, one task per branch. Never commit to `main` directly. If
+   a change builds on another, stack the branches and say so in the pull
+   request.
+2. Keep the diff focused, without unrelated refactors or renames.
+3. Add tests: a bug fix comes with a test that failed before the fix, and a
+   feature extends the existing test files (`tests/` mirrors `src/`).
+4. Change the database only through a new numbered file in `db/sql/` and a new
+   Alembic revision. Released files are never edited; see [[Database]].
+5. If you add a dependency, run `uv lock` and commit the lock file. Prefer a
+   library already in `pyproject.toml`, or a small established one, over
+   hand-written code, but don't add a dependency for a few lines. Look for an
+   existing helper before you write a parallel one.
+6. When behavior changes, update this wiki in the same piece of work.
+7. Fill in the pull request template: what changed and why, the honesty
+   checklist, and how you tested it.
 
-If you add a dependency, run `uv lock` and commit the lock file. A well-maintained library that's already in `pyproject.toml`, or a small established one, beats hand-rolled code, but don't pull in a dependency for something a few lines can do. Along the same lines, look for an existing helper in `services/`, `repositories/`, `ml/` or `ui/` before writing a parallel one. A few things are done "the hard way" on purpose (money is parsed with regular expressions in `ml/entities.py` because it has to be exact), so match those instead of "fixing" them.
+A maintainer merges after an approving review and green CI.
 
-When behaviour changes, update this wiki as part of the same piece of work (see below). Fill in the PR template with what you changed and why, the honesty checklist and how you tested it. A maintainer merges once there's an approving review and CI is green.
+Some things are deliberately done the hard way. For example, `ml/entities.py`
+parses money with regular expressions because it must be exact. Match those
+patterns rather than replacing them.
 
 ## Code style
 
-Match the file you're in. Ruff enforces the basics (line length 100, sorted imports, pyupgrade). Code, identifiers and comments are in English, and Hungarian belongs in language profiles, test fixtures and domain strings.
+Match the file you're in. Ruff enforces the basics: line length 100, sorted
+imports, and pyupgrade. Code, identifiers, and comments are in English;
+Hungarian belongs in language profiles, test fixtures, and domain strings.
 
-Comments are short notes on why something is the way it is, or on a gotcha, written the way a person would jot them down: lowercase, no trailing period, casual is fine, and skip the obvious. No "This function returns..." ceremony. Something like this:
+Comments explain why, or warn about a trap. Write them short and lowercase,
+without a trailing period, and skip the obvious:
 
 ```python
 # float, the sdk asks for base64 by default and not every server does it
 resp = client.embeddings.create(model=model, input=batch, encoding_format="float")
 ```
 
-and not like this:
+Not like this:
 
 ```python
 # This line calls the embeddings endpoint and returns the embeddings.
 ```
 
-## Docs live here
+## Documentation
 
-The repository doesn't keep any docs beyond a short README and the GitHub community files, so everything else lives in this wiki. When behaviour changes, update the page that describes it. Deployment data (sources, domains, streets) doesn't go in the repository either. It belongs in the database or an untracked `.env`.
+The repository keeps only a short README and the GitHub community files.
+Everything else lives in this wiki. When behavior changes, update the page that
+describes it.
 
-To edit the wiki locally, clone it like any other repo:
+To edit the wiki locally, clone it:
 
 ```sh
 git clone https://github.com/unnobatroo/paper-trail.wiki.git
 ```
 
-The pages are grouped the [Diátaxis](https://diataxis.fr/) way, into one tutorial, a few how-to guides, explanation pages and reference pages. Write them in plain, casual English, the way you'd explain the project to a friend who's sharp but new to it. Each paragraph should follow from the one before it rather than being a pile of bullet points. Define a term the first time you use it, or link to [[Concepts]], and use a real example whenever you can. Tables are fine for things people look up, like settings, endpoints and stages. For pictures, use real screenshots of the workspace (they live in `images/` in the wiki repo) and Mermaid diagrams for flows and structures, which GitHub renders. Please don't draw boxes with ASCII characters.
+The pages follow the [Diátaxis](https://diataxis.fr/) groups (one tutorial, a
+few how-to guides, explanations, and references) and the
+[Gemini CLI documentation standards](https://github.com/google-gemini/gemini-cli/blob/main/.gemini/skills/docs-writer/SKILL.md):
+
+- Address the reader as "you," in active voice and present tense. Use
+  contractions.
+- Start each page, and each section, with a short overview paragraph.
+- Use sentence case for headings, and wrap text at 80 characters.
+- Use bold only for UI labels, and code font for file names, commands, and API
+  elements.
+- Use numbered lists for steps and bulleted lists otherwise. Use tables for
+  things people look up.
+- Define a term the first time you use it, or link to [[Concepts]].
+- Use real screenshots of the app (in `images/` in the wiki repository) and
+  Mermaid diagrams for flows. Don't draw diagrams with ASCII characters.
 
 ## Good first contributions
 
-The easiest way to help is to review and label suggestions in a running workspace, because every label makes the model better ([[Models]], [[Reviewing]]). If you'd rather write code, organisation, place and money extraction in `ml/entities.py` and `ml/ner.py` can always be improved, as long as the change comes with tests. If you know another country's public documents, you could add a language profile for it: copy `tests/fixtures/profiles/en.json`, translate the cue lists and patterns, and load it with `maintenance profile import`. And if anything on this wiki is wrong or confusing, fixing it is a perfectly good first contribution.
+Contributions don't have to be code:
 
-By contributing, you agree that your work is licensed under GPL-3.0. When you're ready to dig into the code, [[Project-Layout]] shows where everything lives, and [[Reference]] lists every setting and command.
+- Review and label suggestions in a running app. Every label improves the
+  model; see [[Models]] and [[Reviewing]].
+- Improve organization, place, or money extraction in `ml/entities.py` and
+  `ml/ner.py`, with tests.
+- Add a language profile for another country: copy
+  `tests/fixtures/profiles/en.json`, translate the cue lists and patterns, and
+  load it with `maintenance profile import`.
+- Fix anything on this wiki that's wrong or unclear.
+
+By contributing, you agree that your work is licensed under GPL-3.0.
+
+## Next steps
+
+To find your way around the code, read [[Project-Layout]]. For every setting and
+command, see [[Reference]].

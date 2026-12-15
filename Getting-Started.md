@@ -1,22 +1,37 @@
-In this tutorial you'll get Paper Trail running on your own computer and take one promise through the whole loop: put it in the queue, confirm it, search for evidence and look at the trail that comes out. It takes about half an hour, and you don't need a GPU, a cloud account or any API keys, just a terminal you're comfortable typing into. Words in bold are explained in [[Concepts]], and if you'd rather understand the machine before touching it, [[How-It-Works]] is the better place to start.
+In this tutorial, you run Paper Trail on your computer and take one promise
+through the whole loop: you put it in the queue, confirm it, search for
+evidence, and read the trail. It takes about 30 minutes and needs no GPU, cloud
+account, or API key. For the terms, see [[Concepts]].
 
-## What you need
+## Before you begin
 
-You'll need four tools, and each comes with a quick way to check it's there. You need git to download the code (`git --version`) and Python 3.12 or newer, because the app is Python (`python3 --version`). You also need [uv](https://docs.astral.sh/uv/), which installs the Python packages and runs the commands (`uv --version`), and Docker, which runs a throwaway PostgreSQL database (`docker run --rm hello-world`).
+You need four tools. Each line shows a command that checks the tool is
+installed.
 
-## Step 1: get the code
+- git, to download the code: `git --version`
+- Python 3.12 or later: `python3 --version`
+- [uv](https://docs.astral.sh/uv/), which installs packages and runs commands:
+  `uv --version`
+- Docker, which runs a disposable database: `docker run --rm hello-world`
+
+To build the app's front end, you also need Node 22.
+
+## Step 1: Get the code
+
+Clone the repository and install its Python packages:
 
 ```sh
 git clone https://github.com/unnobatroo/paper-trail
 cd paper-trail
-make setup        # same as: uv sync
+make setup        # runs uv sync
 ```
 
-`make setup` creates a `.venv/` folder with every Python package the app needs.
+`make setup` creates a `.venv/` folder with every package the app needs.
 
-## Step 2: start a database
+## Step 2: Start a database
 
-Paper Trail keeps everything in **PostgreSQL** with the **pgvector** extension, which is the bit that stores embeddings. The easiest way to get one is a Docker container you can throw away later:
+Paper Trail stores everything in PostgreSQL with the pgvector extension. Start
+a disposable one in Docker:
 
 ```sh
 docker run -d --name paper-trail-db -p 127.0.0.1:55432:5432 \
@@ -24,73 +39,117 @@ docker run -d --name paper-trail-db -p 127.0.0.1:55432:5432 \
   -e POSTGRES_DB=paper_trail pgvector/pgvector:pg16
 ```
 
-That gives you Postgres 16 with pgvector on port 55432, and only your own machine can reach it.
+This runs Postgres 16 on port 55432, reachable only from your computer.
 
-## Step 3: tell the app where things are
+## Step 3: Configure the app
 
-The app reads its settings from environment variables or from a `.env` file in the repository root. That file is gitignored, so it never ends up in a commit. Start from the example:
+The app reads its settings from environment variables or from a `.env` file in
+the repository root. Git ignores `.env`, so it never ends up in a commit.
 
-```sh
-cp .env.example .env
-```
+1. Copy the example file:
 
-The example already points `DATABASE_URL` at the database from step 2, so there's just one line to change. Open `.env` and set:
+   ```sh
+   cp .env.example .env
+   ```
 
-```sh
-# offline stub embedder: no download, but search results are meaningless
-EMBED_MODEL=hashing
-```
+2. Open `.env` and add this line:
 
-`DATABASE_URL` is the only setting the app really requires, and `EMBED_MODEL=hashing` keeps the tutorial light. The catch is that the hashing embedder swaps "similar meaning" for a word-hashing trick, so evidence ranking turns into noise. That's fine for learning the workflow. When you want real results, delete the line and the app falls back to a ~220 MB multilingual model that downloads once into `data/models/`. The GLiNER entity model is also off by default in development (`NER=none`), while production turns it on. Every setting is listed in [[Reference]].
+   ```sh
+   # offline stub embedder: no download, but search results are meaningless
+   EMBED_MODEL=hashing
+   ```
 
-## Step 4: create the tables and load a language profile
+The example already points `DATABASE_URL`, the only required setting, at the
+database from step 2. The `hashing` embedder keeps the tutorial light, but it
+turns evidence ranking into noise. To get real results later, delete the line;
+the app then downloads a 220 MB multilingual model once into `data/models/`.
+[[Reference]] lists every setting.
 
-Next come two one-time setup commands. Some commands only read `DATABASE_URL` from your shell and ignore `.env`, so export it first:
+## Step 4: Create the tables and load a language profile
+
+Two setup commands prepare the database. They read `DATABASE_URL` from your
+shell, not from `.env`, so export it first:
 
 ```sh
 export DATABASE_URL=postgresql://paper_trail:dev-only@localhost:55432/paper_trail
 
-# create every table (runs the numbered SQL files in db/sql through Alembic)
+# create every table
 uv run alembic -c db/alembic.ini upgrade head
 
 # load the Hungarian word lists the rules use
 uv run python -m paper_trail.maintenance profile import tests/fixtures/profiles/hu.json
 ```
 
-The second command should print `imported hu`. That **language profile** is what tells Paper Trail how Hungarian writes money ("2,5 millió Ft"), which words mean a contract was cancelled, what a procurement number looks like and so on. The app runs without one, but then the rules find nothing.
+The second command prints `imported hu`. The language profile tells Paper Trail
+how Hungarian writes money ("2,5 millió Ft"), which words mean a contract was
+cancelled, and what a procurement number looks like. Without one, the rules
+find nothing.
 
-## Step 5: start the app
+## Step 5: Start the app
+
+Build the front end once, then start the API:
 
 ```sh
+make frontend-build
 make dev
 ```
 
-This runs `uvicorn paper_trail.api.app:app` with auto-reload on port 8000. That serves the REST API, and it also serves the review app once you've built it (`make frontend-build`, which needs Node 22). Open **http://localhost:8000** and you should see a top bar with the review stages, the search box, *Ingest*, *Glossary*, *Shortcuts* and *Settings*, above an empty page that says there's nothing extracted yet. If you're working on the frontend itself, run `make frontend-dev` in a second terminal and open the Vite dev server instead; it proxies `/api` to port 8000 and reloads on every edit.
+`make dev` runs the API with auto-reload on port 8000 and serves the app. Open
+<http://localhost:8000>.
 
-Two other addresses are worth a peek while you're here. http://localhost:8000/api/meta shows what this instance is running (embedder, search provider, whether an LLM is configured and whether a review key is needed), and http://localhost:8000/docs is the interactive API documentation.
+On a first visit, a short introduction opens. Choose **Skip** for now; you can
+reopen it, and a guided tour, from **Help** at any time. Behind it is the
+**Overview**, which reports that nothing is confirmed yet.
 
-One thing to keep in mind for the rest of the tutorial: settings are only read at startup, so whenever you change `.env`, stop `make dev` with Ctrl+C and start it again.
+Two other addresses are useful:
 
-## Step 6: put a promise in the queue
+- <http://localhost:8000/api/meta> shows what this instance runs: the embedder,
+  the search provider, whether an LLM is configured, and whether a review key
+  is required.
+- <http://localhost:8000/docs> is the interactive API documentation.
 
-Normally you'd click **Ingest**, pick a strategy PDF and let the LLM read it, but that needs an LLM server. If you have one, go with path A. If not, path B gets you to the same place by hand.
+Settings are read only at startup. After you change `.env`, stop `make dev`
+with Ctrl+C and start it again.
 
-### Path A: with an LLM
+<!-- prettier-ignore -->
+> [!TIP]
+> To work on the front end, run `make frontend-dev` in a second terminal and
+> open the Vite dev server. It forwards `/api` to port 8000 and reloads on every
+> edit.
 
-You'll need an OpenAI-compatible chat endpoint that supports JSON-schema structured output. The project runs its own model on Goethe ([[Models]]), but other self-hosted servers like vLLM or llama.cpp's server can work too. Add this to `.env`:
+## Step 6: Put a promise in the queue
 
-```sh
-LLM_BASE_URL=http://localhost:8080/v1     # your server
-LLM_MODEL=jismailov/paper-trail-extract-4b   # or whatever it serves
-LLM_API_KEY=                              # if your server wants one
-LLM_WINDOW=1                              # one page per call suits small models
-```
+Normally, you choose **Ingest**, pick a strategy PDF, and let an LLM read it.
+If you have an LLM server, follow option A. If you don't, option B adds a
+practice candidate by hand.
 
-Then put a strategy PDF in `data/source_documents/` (create the folder if it isn't there) and restart `make dev`. Click **Ingest**, pick the file, fill in a *Title* and *Publisher*, and click **Start reading**. The top bar shows a spinner and progress while it works, and a long strategy takes a few minutes. When it's done you'll see "Strategy read. Review the commitments it produced." If it finds nothing at all, a warning lists the usual suspects: the LLM isn't reachable, or its quotes didn't match the PDF text.
+### Option A: With an LLM
 
-### Path B: no LLM, a practice candidate
+You need an OpenAI-compatible chat endpoint that supports JSON-schema output,
+such as vLLM or the llama.cpp server.
 
-Without an LLM you can insert one hand-made candidate straight into the database. It plays the part of an LLM answer, receipt included:
+1. Add your server to `.env`:
+
+   ```sh
+   LLM_BASE_URL=http://localhost:8080/v1
+   LLM_MODEL=jismailov/paper-trail-extract-4b   # or the model your server runs
+   LLM_API_KEY=                                 # if your server needs one
+   LLM_WINDOW=1                                 # one page per call suits small models
+   ```
+
+2. Put a strategy PDF in `data/source_documents/` and restart `make dev`.
+3. Choose **Ingest** in the header. Pick the file, enter a **Title** and a
+   **Publisher**, and choose **Start reading**.
+
+The header shows progress while the job runs; a long strategy takes a few
+minutes. When it finishes, a message says "Strategy read. Review the
+commitments it produced." If it finds nothing, the message names the usual
+causes: the LLM isn't reachable, or its quotes didn't match the PDF.
+
+### Option B: Without an LLM
+
+Insert one candidate into the database. It stands in for an LLM answer,
+receipt included:
 
 ```sh
 docker exec -i paper-trail-db psql -U paper_trail -d paper_trail <<'SQL'
@@ -106,58 +165,95 @@ FROM d;
 SQL
 ```
 
-`excerpt_on_page = true` is the flag the receipt check would normally set. Reload the browser page and your candidate shows up.
+`excerpt_on_page = true` is the flag the receipt check normally sets. Reload the
+browser to see the candidate.
 
-## Step 7: confirm a commitment
+## Step 7: Confirm a commitment
 
-What you're looking at now is the **workspace**. Along the top there are filter buttons with counts (*All*, *To confirm*, *To search* and so on), below them a table grouped by kind (*Measures (1)*), and on the right a detail pane. On the real Józsefváros deployment, with a strategy already read in, it looks like this:
+Choose **Review** at the top. The stage tabs show **To confirm**, **To search**,
+**To review**, and **Done**, each with a count. The list shows your candidate,
+and the pane beside it shows its page and quote.
 
-![The workspace in the To confirm stage, with a candidate selected and its quote shown in the detail pane](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/confirm.png)
+![The Review view in To confirm, with a candidate selected and its quote and page shown beside the list](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/confirm.png)
 
-Yours will only have the one row. Click "Fák ültetése a kerületben", and the detail pane shows its type, its stage (*To confirm*), the page and the quote under **The strategy says**. Read the quote and ask yourself whether this is a promise the municipality made. It is, so press **c** (or click **Confirm**). A toast pops up saying "Confirmed as a commitment."
+1. Select "Fák ültetése a kerületben."
+2. Read the quote, and decide whether the municipality made this promise. It
+   did.
+3. Press `c`, or choose **Confirm**.
 
-The row moves to **To search**. You've just created a commitment, which is something only a person can do. If you'd wanted to, you could have opened **Edit before confirming** first to fix the type or title or pick a parent commitment ("Part of").
+A message says "Confirmed as a commitment," and the row moves to **To search**.
+Only a person can create a commitment. To fix the type or title first, or to
+place the commitment under a parent, choose **Edit**, make the changes, and
+choose **Save as commitment**.
 
-## Step 8: tell Paper Trail where to look
+## Step 8: Add an official source
 
-Evidence only ever comes from **official sources** in the registry, and right now the registry is empty. Add the district's website (this needs `DATABASE_URL` exported, like in step 4):
+Evidence comes only from official sources in the registry, which is empty.
+With `DATABASE_URL` exported as in step 4, add the district's website:
 
 ```sh
 uv run python -m paper_trail.maintenance source add https://jozsefvaros.hu/ \
   --publisher "Józsefvárosi Önkormányzat"
 ```
 
-It prints the registry back to you. `all commitments` in the first column means this source gets searched for every commitment, whoever the asset owner is.
+The command prints the registry. `all commitments` in the first column means
+the source is searched for every commitment, whoever owns the work.
 
-## Step 9: find evidence
+## Step 9: Find evidence
 
-Now select the row and press **s** (or click **Find evidence** in the detail pane). A blue bar shows "Finding evidence (1 job)" along with progress messages like "Found 6 official pages to check — reading them…".
+Select the row in **To search** and press `s`, or choose **Find evidence**. The
+header shows "Finding evidence (1 job)" and progress messages.
 
-This step goes out to the internet. By default it asks DuckDuckGo for `site:jozsefvaros.hu Fák ültetése a kerületben` and downloads the pages that come back. When it's finished you'll get one of two toasts. "Search done: N possible matches." means the row has moved to **To review**. "Search done: nothing useful on the official sites." means it stays in **To search**, and that's a real outcome, not a failure. You'll probably also see "Ranked by text similarity only — no reranker is loaded." That's expected, because this setup doesn't have a reranker.
+This step uses the internet: by default, it asks DuckDuckGo for
+`site:jozsefvaros.hu Fák ültetése a kerületben` and downloads the results. When
+it finishes, one of two messages appears:
 
-## Step 10: judge a match and read the trail
+- "Search done: N possible matches." The row moves to **To review**.
+- "Search done: nothing useful on the official sites." The row moves to
+  **Done**. Finding nothing is a real result, not a failure.
 
-In **To review**, the detail pane lists **Matches to review**. Each card shows a score, a suggested relationship, a link to the source, what the source says about status and the quoted passage. Opening **Details** shows *Why Paper Trail matched it* and lets you pick a relationship:
+You may also see "Ranked by text similarity only — no reranker is loaded."
+That's expected: this setup has no reranker.
 
-![A match card with its score, suggested relationship, source link, quoted passage and the expanded Details section](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/match-card.png)
+## Step 10: Judge a match and read the trail
 
-Click the source link and read the passage in context. If it shows trees being planted in the district, click **Confirm**, and otherwise click **Reject**. Once every match is decided and at least one was accepted, the row moves to **Done**, and under **Paper trail** you'll find the accepted evidence grouped (Implementation, Supporting, Budget and so on), an *Asset owner* picker and a **Still missing** card listing the gaps, like "No confirmed budget found."
+**To review** lists one row per suggested match. Selecting a match shows what
+the strategy promised beside what the source says, and the five relationships
+to choose from.
 
-With the hashing embedder the matches are almost certainly nonsense, so rejecting all of them is the right call here. The row then goes back to *To search*, which is exactly what would happen on a real deployment when nothing useful turns up.
+![Reviewing a match: the strategy's promise beside the source's passage, with the five relationships and the Confirm match and Reject buttons](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/match-card.png)
 
-## Step 11: clean up
+1. Open the source link and read the passage in context.
+2. If it shows trees being planted in the district, choose the relationship
+   and **Confirm match**. Otherwise, choose **Reject**.
+
+With the `hashing` embedder, the matches are almost certainly unrelated, so
+rejecting them is correct here. When at least one match is accepted, the
+commitment's **Paper trail** shows the accepted evidence by kind, the
+**Asset owner**, and **Still missing** with the gaps, such as "No confirmed
+budget found."
+
+Choose **Overview** to see the result at the level of the whole strategy.
+
+## Step 11: Clean up
+
+Erase the machine output but keep your decisions, or remove the database:
 
 ```sh
-# erase machine output but keep your decisions (dry run first, then for real)
+# dry run first, then for real
 uv run python -m paper_trail.maintenance reset
 uv run python -m paper_trail.maintenance reset --yes
 
-# or throw the whole database away
+# or remove the database entirely
 docker rm -f paper-trail-db
 ```
 
-## What you just did
+## Next steps
 
-You ran the whole loop. A candidate came in with a receipt, a person confirmed it into a commitment, an evidence search looked only at an official source, and a person's judgement either turned a suggestion into a trail entry or left a gap on the record.
+You ran the whole loop: a candidate arrived with a receipt, a person confirmed
+it, a search looked only at an official source, and a person's judgment either
+added evidence to the trail or left a gap.
 
-From here, [[Reviewing]] teaches the workspace properly, shortcuts and bulk actions included. If you want to change the code, [[Contributing]] shows how to run the tests, and if you want to run it for real on a server, that's [[Deployment]].
+- To learn the review screens, shortcuts, and bulk actions, read [[Reviewing]].
+- To change the code and run the tests, read [[Contributing]].
+- To run Paper Trail on a server, read [[Deployment]].

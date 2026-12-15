@@ -1,35 +1,70 @@
-Cities publish climate strategies, which are long PDFs full of promises. A Budapest district might write *"Fák ültetése a kerületben"* ("planting trees in the district") or *"2030-ig 40%-kal csökkentjük a kibocsátást"* ("we'll cut emissions by 40% by 2030"). A few years later somebody asks the obvious question, did they actually do it, and it turns out nobody can answer quickly. The answer is spread over annual reports, procurement notices, budget decrees and final accounts on a dozen official websites. Checking one promise can eat an afternoon, a strategy has hundreds of them, and so in practice nobody checks.
+Paper Trail checks a city's climate strategy against the public record. It
+reads the strategy, lists every promise with the sentence it comes from, and
+searches the official websites for evidence that the work happened. A person
+confirms every promise and every piece of evidence before it counts.
 
-Paper Trail does that digging for you, but it never makes the call. It reads the strategy and pulls out each promise along with the exact sentence it came from. Then it searches the official websites of whoever actually owns the thing (the district, the city, the water utility and so on) and lines up whatever it finds for a person to judge. When it finds nothing, it says so out loud, because in accountability work a missing paper trail is often the actual story.
+## The problem it solves
 
-The first deployment follows Józsefváros, Budapest's District VIII. The code isn't tied to it, though. Everything specific to a language or a country lives in the database, so pointing Paper Trail at another city is mostly a data job.
+A climate strategy is a long PDF with hundreds of promises, such as "planting
+trees in the district" or "cutting emissions by 40% by 2030." Years later,
+answering whether a promise was kept means reading annual reports, procurement
+notices, budget decrees, and council decisions across several websites. One
+promise can take an afternoon, so in practice nobody checks.
 
-## The whole thing in one picture
+Paper Trail does the searching and leaves the judgment to people. When it
+finds nothing, it reports a gap, because a missing paper trail is often the
+finding that matters.
+
+## How it works
+
+Paper Trail alternates between machine steps and human checks. The machine
+proposes; a person decides.
 
 ```mermaid
 flowchart LR
-    PDF["Climate strategy PDF<br/>the promises"] --> READ["Paper Trail reads it<br/>a language model proposes promises,<br/>each with a verbatim quote"]
+    PDF["Climate strategy PDF"] --> READ["A language model proposes<br/>promises, each with a quote"]
     READ --> Q1{"A person asks:<br/>is this a real promise?"}
     Q1 -- "no" --> REJ["Rejected"]
     Q1 -- "yes" --> COM["Commitment"]
-    COM --> HUNT["Paper Trail searches the<br/>official sources of the asset owner"]
+    COM --> HUNT["Search the official sources<br/>of whoever owns the work"]
     HUNT --> Q2{"A person asks:<br/>does this passage show it?"}
-    Q2 -- "yes" --> TRAIL["Paper trail<br/>evidence, status, money"]
-    Q2 -- "nothing found" --> GAP["Gap<br/>shown openly"]
+    Q2 -- "yes" --> TRAIL["Paper trail:<br/>evidence, status, money"]
+    Q2 -- "nothing found" --> GAP["Gap, reported as one"]
 ```
 
-The diamonds are people, and if you remember one thing from this page, make it that. The software suggests what might be a promise and which document might prove it was kept, but a person clicks every time. The other thing to notice is that every arrow keeps its receipt. A promise always points back to a page and an exact quote in the strategy, and a piece of evidence always points to a URL and the passage on that page, so anyone can go and check for themselves.
+Every step keeps its source. A promise points to a page and an exact quote in
+the strategy; a piece of evidence points to a URL and a passage. Anyone can
+check either in a few seconds.
 
-The "a person clicks" part isn't just a habit, either. It's enforced twice, once in the code and once in the database's permissions, so even a buggy background worker can't sneak something onto the record. [[Accountability-Rules]] explains how that works.
+The human checks aren't a convention. The code and the database permissions
+both enforce them, so a background process can't add anything to the record on
+its own. [[Accountability-Rules]] explains how.
 
-## Where to go from here
+## Where to start
 
-That depends on why you're here. If you're a journalist or researcher wondering what the tool can and can't tell you, read [[Concepts]] and then [[How-It-Works]]. If you're a volunteer reviewer who'll be confirming promises and judging evidence, [[Reviewing]] is your page. Developers new to the project usually want [[Getting-Started]], which gets it running on a laptop in about half an hour, and then [[Project-Layout]]. If you're putting it on your own server, read [[Deployment]] and keep [[Reference]] open next to it. And if you mostly care about the AI side, [[Models]] covers which model does what and how well it does it.
+The right page depends on what you want to do:
 
-The sidebar groups the pages by the kind of question they answer. There's one tutorial that teaches by doing, a few how-to guides for specific jobs, some explanation pages about why things are built the way they are, and a few reference pages for looking things up.
+- To understand what the tool can and can't tell you, read [[Concepts]], then
+  [[How-It-Works]].
+- To review promises and evidence, read [[Reviewing]].
+- To run it on your computer, follow [[Getting-Started]] (about 30 minutes),
+  then read [[Project-Layout]].
+- To run it on a server, read [[Deployment]] with [[Reference]] open.
+- To see which models it uses and how well they perform, read [[Models]].
 
-## Quick facts
+## Facts at a glance
 
-Paper Trail is a Python web app. A FastAPI REST API serves a React review app (built from `frontend/`) from one process on port 8000, and anything slow, like reading a PDF or searching for evidence, runs as a background job. All the data lives in PostgreSQL with the pgvector extension, and there's no other store. Every model is self-hosted behind one OpenAI-compatible endpoint (in production that's Goethe on a GPU server), so you don't need a paid AI service. The code is GPL-3.0 and lives at [unnobatroo/paper-trail](https://github.com/unnobatroo/paper-trail). A read-only public demo with the Józsefváros strategy is at https://paper-trail-demo.vercel.app (see [[Deployment]]).
+The project is a Python web app with a React front end.
 
-If this is your first visit, head to [[Concepts]] next. It explains every term the rest of the wiki uses, so the other pages will read a lot easier afterwards.
+| Topic | Details |
+|---|---|
+| Stack | FastAPI serves the REST API and the app from one process on port 8000. Slow work, such as reading a PDF or searching for evidence, runs as background jobs. |
+| Data | PostgreSQL with the pgvector extension holds everything, including the job queue. |
+| Models | Every model is self-hosted behind one OpenAI-compatible endpoint. An optional judge, TypeSafe's Jev, uses a hosted API. |
+| First deployment | Józsefváros, District VIII of Budapest. Language and country rules live in the database, so another city is mostly a data task. |
+| License | GPL-3.0, at [unnobatroo/paper-trail](https://github.com/unnobatroo/paper-trail). |
+| Demo | A read-only demo with the Józsefváros strategy runs at <https://paper-trail-demo.vercel.app>. |
+
+## Next steps
+
+Read [[Concepts]]. It defines every term the other pages use.
