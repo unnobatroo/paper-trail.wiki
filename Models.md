@@ -19,23 +19,21 @@ flowchart LR
     subgraph SEARCHING ["Searching for evidence"]
         EMB["Embedding model<br/>meaning as numbers"] --> RR["Reranker<br/>reads query + passage"]
         RR --> JEV["Judge (optional)<br/>TypeSafe's Jev"]
-        JEV --> NER["GLiNER + huSpaCy<br/>who, where, when"]
+        JEV --> NER["GLiNER (optional)<br/>who, where, when"]
     end
     LLM -.->|"same model, offline"| NOTES["Plain-English notes"]
 ```
 
-| Role | Production model | Runs on | What it does |
+| Role | Model | Runs on | What it does |
 |---|---|---|---|
-| Extraction LLM | `jismailov/paper-trail-extract-4b` | GPU, Goethe | Reads strategy pages and returns commitments with quotes. |
-| Embeddings | `Qwen/Qwen3-Embedding-0.6B` | GPU, Goethe | Turns passages and queries into vectors for similarity search. |
-| Reranker | `paper-trail/bge-reranker-v2-m3-bf16` | GPU, Goethe | Rescores the top 20 passages against the commitment. |
+| Extraction LLM | `jismailov/paper-trail-extract-4b` | GPU | Reads strategy pages and returns commitments with quotes. |
+| Embeddings | `Qwen/Qwen3-Embedding-0.6B` | GPU, or a smaller model on the CPU | Turns passages and queries into vectors for similarity search. |
+| Reranker | `BAAI/bge-reranker-v2-m3` | GPU | Rescores the top 20 passages against the commitment. |
 | Judge | TypeSafe's Jev (`jev-1.14.0`) | Hosted API | Answers whether a commitment is checkable, and small questions about each match. |
-| Entities | GLiNER `urchade/gliner_multi-v2.1` | CPU, worker | Finds organizations, streets, squares, parks, and dates in a passage. |
-| Hungarian language | huSpaCy `hu_core_news_lg` 3.8.1 | CPU, worker | Finds organizations, places, and dates in a matched passage. |
-| PDF parsing | Docling | CPU, worker | Reads layout, tables, and scanned pages, with pypdf as the fallback. |
+| Entities | GLiNER `urchade/gliner_multi-v2.1` | CPU | Finds organizations, streets, squares, parks, and dates in a passage. |
+| PDF and Office files | pypdf, or Docling | CPU | pypdf is fast. Docling also reads layout, tables, scanned pages, and Office files. |
 
-Keyword search uses Postgres's own stemmer, not a model. It ranks better than
-huSpaCy's lemmas on the retrieval benchmark and costs nothing at index time.
+Keyword search uses Postgres's own stemmer, not a model.
 
 The extraction LLM also writes the optional plain-English notes
 (`maintenance notes generate`); each note names the model that wrote it. In
@@ -92,7 +90,7 @@ Development doesn't need a GPU. `EMBED_MODEL` selects the embedder:
 | Value | What you get |
 |---|---|
 | Unset | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` on the CPU through fastembed, a one-time 220 MB download. |
-| `openai:<model>` | Any OpenAI-compatible `/v1/embeddings` server at `EMBED_BASE_URL`. Production uses this. |
+| `openai:<model>` | Any OpenAI-compatible `/v1/embeddings` server at `EMBED_BASE_URL`. |
 | `model2vec:<repo>` | A [model2vec](https://minish.ai/packages/model2vec/introduction/) static model, such as `minishlab/potion-multilingual-128M`. No GPU or server; a one-time 510 MB download. |
 | `hashing` | A word-hashing stub for tests. Results are meaningless. |
 
@@ -105,45 +103,21 @@ The vector column holds up to 1,024 dimensions, and shorter vectors are padded.
 Vectors are stored per model, so after a switch, the next search re-embeds what
 it reads.
 
-## Serving: Goethe and the GPU phases
+## Where the models run
 
-In production, every GPU model runs behind
-[Goethe](https://github.com/meshapplied/goethe) (Apache-2.0, built on SGLang),
-one OpenAI-compatible gateway for `/v1/chat/completions`, `/v1/embeddings`,
-and `/v1/rerank`. In development, any compatible server works.
+No model server is running today, and the repository has no tested setup for
+one. The app works with any server that speaks the OpenAI-style API, such as
+vLLM. Point `LLM_BASE_URL`, `EMBED_BASE_URL`, and `RERANK_BASE_URL` at yours; see
+[[Reference]].
 
-The reference server's 8 GB GPU can't hold the LLM and the retrieval models at
-once, so it runs one phase at a time:
+- To read strategies, you need the LLM. A 4-bit model of this size fits on an 8 GB
+  GPU, but not beside the embedder and the reranker.
+- To search for evidence, you need only an embedder, and a small one runs on
+  your CPU. Without a reranker, matches are ranked by text similarity, and the
+  app says so.
 
-```mermaid
-stateDiagram-v2
-    state "retrieval: embeddings + reranker, about 3.5 GB" as R
-    state "extraction: the 4B LLM, about 5 GB" as E
-    [*] --> R
-    R --> E: goethe-phase.sh extraction
-    E --> R: goethe-phase.sh retrieval
-```
-
-- The retrieval phase serves evidence searches.
-- The extraction phase serves ingestion and notes.
-
-A job that needs a model the current phase hasn't loaded fails with the model
-server's error, because the queue retries only timeouts and network errors.
-Switch the phase, then rerun the job. The exception is the reranker: without
-it, a search keeps the similarity order and says so. [[Deployment]] covers
-switching.
-
-`deploy/zakazserver/goethe-phase.sh` holds the settings that matter:
-
-- The embedding model and reranker load with `--is-embedding` and
-  `--disable-cuda-graph`, which saves memory.
-- The XLM-RoBERTa cross-encoder also needs `--disable-radix-cache
-  --chunked-prefill-size -1 --attention-backend triton`; otherwise, SGLang
-  fails an assertion about token positions.
-- Goethe sizes the LLM's KV cache from `--ctx` alone. `--ctx 4096` gave about
-  1,965 tokens and cut JSON answers off. `--ctx 12288 --max-conc 4` gives
-  about 6,100 tokens, enough for 3 to 4 pages at once, which is why production
-  sets `LLM_CONCURRENCY=4` and `LLM_WINDOW=1`.
+If a model can't be reached, the job fails and says why. The reranker is the
+exception: the search goes on without it.
 
 ## Measuring extraction
 
@@ -156,8 +130,10 @@ testing documents, and a scorer.
   from 9 strategies: 7 Hungarian (Budapest districts and Pécs) and 2 English
   (Leicester, and Kensington and Chelsea).
 - Three documents are for training and prompt work; the other six, including
-  both English ones, are holdout and used only for testing. The gold files and
-  PDFs are in `data/eval/`, which git ignores.
+  both English ones, are holdout and used only for testing. The gold files
+  are lost, so the scores below can't be repeated until the strategies are
+  labeled again. New ones belong in a private Hugging Face dataset, which
+  `make gold-push` and `make gold-pull` keep in sync.
 - `scripts/ml/eval_extraction.py` runs the extractor exactly as ingestion does
   and reports, per document, recall, precision, F1, the share of answers kept,
   and seconds per page. Scores are averaged per document (macro), so one long
@@ -169,8 +145,8 @@ On `gold-v2` holdout documents, macro-averaged:
 
 | Version | Recall | Precision | F1 |
 |---|---|---|---|
-| After PR #24 | 0.871 | 0.935 | 0.902 |
-| Current (PR #27: stricter form-row and dedupe matching) | 0.866 | 0.929 | 0.896 |
+| Earlier version | 0.871 | 0.935 | 0.902 |
+| Current (stricter matching of form rows and duplicates) | 0.866 | 0.929 | 0.896 |
 
 On strategies it was never tuned on, the model finds nearly 9 of 10 promises a
 person marked, and more than 9 of 10 of its answers are real promises.
@@ -255,7 +231,7 @@ flowchart LR
     HUB --> LORA["lora_job.py<br/>Hugging Face Job, GPU"]
     LORA --> AWQ["awq_job.py<br/>4-bit quantization"]
     AWQ --> EVAL{"eval_extraction.py<br/>--baseline"}
-    EVAL -- "holdout recall up" --> SHIP["load into Goethe"]
+    EVAL -- "holdout recall up" --> SHIP["use the new model"]
     EVAL -- "not better" --> STOP["keep the current model"]
 ```
 
@@ -298,5 +274,4 @@ hf jobs uv run --flavor a10g-large --timeout 2h --secrets HF_TOKEN \
 
 ## Next steps
 
-To load or switch models on the server, see [[Deployment]]. For every model
-setting, see [[Reference]].
+For every model setting, see [[Reference]].

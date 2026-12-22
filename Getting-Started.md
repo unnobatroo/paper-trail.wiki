@@ -5,7 +5,7 @@ account, or API key. For the terms, see [[Concepts]].
 
 ## Before you begin
 
-You need four tools. Each line shows a command that checks the tool is
+You need five tools. Each line shows a command that checks the tool is
 installed.
 
 - git, to download the code: `git --version`
@@ -13,8 +13,7 @@ installed.
 - [uv](https://docs.astral.sh/uv/), which installs packages and runs commands:
   `uv --version`
 - Docker, which runs a disposable database: `docker run --rm hello-world`
-
-To build the app's front end, you also need Node 22.
+- Node 22, which builds the app's front end: `node --version`
 
 ## Step 1: Get the code
 
@@ -82,8 +81,7 @@ uv run python -m paper_trail.maintenance profile import tests/fixtures/profiles/
 
 The second command prints `imported hu`. The language profile tells Paper Trail
 how Hungarian writes money ("2,5 millió Ft"), which words mean a contract was
-cancelled, and what a procurement number looks like. Without one, the rules
-find nothing.
+cancelled, and how a deadline is written. Without one, the rules find nothing.
 
 ## Step 5: Start the app
 
@@ -182,7 +180,8 @@ and the pane beside it shows its page and quote.
 3. Press `c`, or choose **Confirm**.
 
 A message says "Confirmed as a commitment," and the row moves to **To search**.
-Only a person can create a commitment. To fix the type or title first, or to
+It also has its own page now; open it from
+**Overview**. Only a person can create a commitment. To fix the type or title first, or to
 place the commitment under a parent, choose **Edit**, make the changes, and
 choose **Save as commitment**.
 
@@ -248,6 +247,20 @@ uv run python -m paper_trail.maintenance reset --yes
 docker rm -f paper-trail-db
 ```
 
+## Later: update your copy
+
+After new code lands, install, migrate, and build again. Import the language
+profile too, because new features can add to it. Export `DATABASE_URL` first, as
+in step 4:
+
+```sh
+git pull
+make setup
+uv run alembic -c db/alembic.ini upgrade head
+uv run python -m paper_trail.maintenance profile import tests/fixtures/profiles/hu.json
+make frontend-build
+```
+
 ## Next steps
 
 You ran the whole loop: a candidate arrived with a receipt, a person confirmed
@@ -256,4 +269,4 @@ added evidence to the trail or left a gap.
 
 - To learn the review screens, shortcuts, and bulk actions, read [[Reviewing]].
 - To change the code and run the tests, read [[Contributing]].
-- To run Paper Trail on a server, read [[Deployment]].
+- To update the public demo, read [[Deployment]].

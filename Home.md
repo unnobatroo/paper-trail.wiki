@@ -49,7 +49,7 @@ The right page depends on what you want to do:
 - To review promises and evidence, read [[Reviewing]].
 - To run it on your computer, follow [[Getting-Started]] (about 30 minutes),
   then read [[Project-Layout]].
-- To run it on a server, read [[Deployment]] with [[Reference]] open.
+- To update the public demo, read [[Deployment]].
 - To see which models it uses and how well they perform, read [[Models]].
 
 ## Facts at a glance
@@ -60,8 +60,8 @@ The project is a Python web app with a React front end.
 |---|---|
 | Stack | FastAPI serves the REST API and the app from one process on port 8000. Slow work, such as reading a PDF or searching for evidence, runs as background jobs. |
 | Data | PostgreSQL with the pgvector extension holds everything, including the job queue. |
-| Models | Every model is self-hosted behind one OpenAI-compatible endpoint. An optional judge, TypeSafe's Jev, uses a hosted API. |
-| First deployment | Józsefváros, District VIII of Budapest. Language and country rules live in the database, so another city is mostly a data task. |
+| Models | Open models that run on your own or a rented machine. The app reaches them through the OpenAI-style API. An optional judge, TypeSafe's Jev, is a hosted service. You can run the app without any of them. |
+| Cities | Józsefváros, District VIII of Budapest, is the first. A second one, Münster in Germany, is started but not reviewed yet. Language and country rules live in the database, so a new city needs data, not code. |
 | License | GPL-3.0, at [unnobatroo/paper-trail](https://github.com/unnobatroo/paper-trail). |
 | Demo | A read-only demo with the Józsefváros strategy runs at <https://paper-trail-demo.vercel.app>. |
 

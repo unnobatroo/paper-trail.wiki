@@ -79,6 +79,7 @@ erDiagram
         text suggested_relationship
         text relationship
         text review_status
+        timestamptz decided_at
     }
     budgets {
         bigint id PK
@@ -132,7 +133,7 @@ The pipeline writes these tables, and people decide on them.
 | `candidates` | The LLM's proposals, each with its page, verbatim quote (`source_excerpt`), `excerpt_on_page`, and `review_status`. |
 | `commitments` | Confirmed candidates, forming a tree through `parent_id`. Each has an `asset_owner_jurisdiction`, `searched_at` (when its evidence search last finished), and `checkable` (the judge's probability that it names an action; null when not asked). |
 | `evidence` | Matched passages from official sources: URL, passage, organizations, places, dates, status hint, polarity, flags, procurement IDs, and parcels. One row per commitment and URL. |
-| `links` | Suggested commitment-evidence matches: score, features, reasons, and the suggested and final relationship. `review_status` starts as `unreviewed`. |
+| `links` | Suggested commitment-evidence matches: score, features, reasons, and the suggested and final relationship. `review_status` starts as `unreviewed`. `decided_at` is when a person decided; it's empty for decisions made before the column existed. |
 | `budgets` | Money quoted in a passage: the raw wording, amount, currency, budget state, and fiscal year. |
 | `implementation_artifacts` | Contracts and funded projects keyed by their official ID, with a status that only escalates. |
 | `artifact_evidence` | Which passages name which artifact. |
@@ -146,7 +147,7 @@ Operators manage these tables. They're never stored in the repository.
 |---|---|
 | `official_sources` | The source registry: URLs that are always searched, the allowlisted hosts, and `jurisdiction` routing for asset owners' sites. |
 | `places` | The gazetteer: OpenStreetMap streets, squares, and parks, plus parcel numbers found in documents. `confirmed` stays false until a person checks. |
-| `language_profiles` | One JSON document per language code, with word lists, patterns, and the glossary; see [[Concepts]]. |
+| `language_profiles` | One JSON document per language code, with word lists, patterns, possible asset owners, and the glossary; see [[Concepts]]. |
 
 ### System tables and caches
 
@@ -186,6 +187,8 @@ runs one or more SQL files.
 | `0014_stemmed_lexical` | 021 | `chunks.lexical` stems in place of huSpaCy lemmas. Empties the `chunks` cache. |
 | `0015_corpus_items` | 022 | `corpus_items`, the corpus queue |
 | `0016_commitment_checkable` | 023 | `commitments.checkable`, the judge's answer |
+| `0017_corpus_items_page_index` | 024 | An index that finds corpus items by page |
+| `0018_link_decided_at` | 025 | `links.decided_at`, when a match was confirmed or rejected. Until it runs, saving a match decision fails. |
 
 To apply them, run:
 
@@ -227,10 +230,9 @@ Three layers enforce the worker's limits, so no single bug can break them:
    logged in as `paper_trail_worker` with no review rights and
    `PROCESS_ROLE=worker`.
 
-`deploy/zakazserver/db/init-roles.sh` creates the `paper_trail_api` and
-`paper_trail_worker` roles when the database volume is first created. The
-migrations grant rights only if the roles exist, so a development database
-without them works.
+Create the `paper_trail_api` and `paper_trail_worker` roles before you run the
+migrations. The migrations grant rights only to roles that exist, so a
+development database without them works.
 
 ## Check the database layer
 
@@ -259,5 +261,5 @@ Two levels of checks run, both against disposable databases only.
 
 ## Next steps
 
-To run the migrations in production, see [[Deployment]]. For every setting and
+To update the demo's database, see [[Deployment]]. For every setting and
 command, see [[Reference]].

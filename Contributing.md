@@ -117,7 +117,8 @@ Not like this:
 
 ## Documentation
 
-The repository keeps only a short README and the GitHub community files.
+The repository keeps only a short README, the agent rules, and the GitHub
+community files.
 Everything else lives in this wiki. When behavior changes, update the page that
 describes it.
 

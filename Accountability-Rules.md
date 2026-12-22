@@ -30,7 +30,7 @@ them isn't merged; see [[Contributing]].
    updates to reviewed rows, and `maintenance reset` deletes only machine
    output.
 4. Status comes from the text. "Completed" on a trail means an accepted source
-   says so. Paper Trail never infers progress from a passed deadline, and takes
+   says so. Paper Trail never infers anything from a passed deadline, and takes
    status only from evidence a person accepted as "evidence it happened."
 
 ```mermaid
@@ -137,13 +137,13 @@ A district doesn't own the water mains, the district heating network, or the
 main roads. Searching only the district's sites would conclude "the district
 never did it" when a utility did.
 
-Each commitment has an asset owner: `district_municipality`,
-`metropolitan_municipality`, `public_utility_water`, `public_utility_heating`,
-or `national_government`. Paper Trail suggests one from the wording when the
-commitment is confirmed, using cues such as *vízmű* (waterworks), *távhő*
-(district heating), *fővárosi* (of the capital), or *minisztérium* (ministry),
-with the district as the default. A reviewer can change it with
-**Asset owner**.
+Each commitment has an asset owner. The possible owners are part of the
+language profile: the Hungarian one names the district, the city government,
+the water and heating utilities, and the national government. Paper Trail
+suggests one from the wording when the commitment is confirmed, using cues such
+as *vízmű* (waterworks), *távhő* (district heating), *fővárosi* (of the
+capital), or *minisztérium* (ministry), with the profile's first owner as the
+default. A reviewer can change it with **Asset owner**.
 
 The search covers the registry's sources with no owner (the municipality's own
 sites) plus the owner's sources, and adds the owner's name to queries on the

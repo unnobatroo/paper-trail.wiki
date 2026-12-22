@@ -18,7 +18,6 @@
 - [[How it works|How-It-Works]]
 - [[Accountability rules|Accountability-Rules]]
 - [[Models]]
-- [[Evidence search redesign|Evidence-Search-Redesign]]
 
 #### Reference
 

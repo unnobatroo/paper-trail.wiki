@@ -27,7 +27,7 @@ confirms it.
 |---|---|
 | Strategy document | The PDF a municipality publishes about its climate plans, such as Józsefváros's 2021 climate strategy. Paper Trail stores its title, publisher, and official URL. |
 | Page | One page of the strategy as plain text. Every promise stays tied to its page, so you can open the PDF there and read the sentence yourself. |
-| LLM | A large language model, a program that reads text and answers questions about it. Paper Trail runs a small one (about 4 billion parameters) on its own hardware; see [[Models]]. |
+| LLM | A large language model, a program that reads text and answers questions about it. Paper Trail uses a small open one (about 4 billion parameters); see [[Models]]. |
 | Candidate | A promise the LLM proposes, waiting for a person to check it. For example: "Fák ültetése a kerületben", a measure from page 31. |
 | Receipt | The exact quote a candidate comes from. The LLM must quote the page word for word, and Paper Trail then finds that quote on the page itself. A candidate whose quote isn't on the page is dropped before anyone sees it. |
 | Commitment | A candidate a person confirmed as a promise the municipality made. Only a person can create one. A commitment can sit under another, such as a measure under its objective. |
@@ -88,6 +88,7 @@ A commitment's record is built only from links a person accepted.
 |---|---|
 | Status | What accepted "evidence it happened" says about the work: announced, planned, in preparation, in progress, or completed. Paper Trail never infers status from a passed deadline. |
 | Budget state | Where a money figure sits in the budget cycle: estimated cost, appropriation, amended appropriation, contracted price, final accounts, or reported spending. Paper Trail never adds figures from different states; see [[Accountability-Rules]]. |
+| Deadline | The year a promise is due, read from the strategy's own words. "Deadline passed" means the year is over and no confirmed source says the work was completed, not that nothing was done. |
 | Trail | Everything on record for a commitment: accepted evidence, status, money, and audit findings. Also called the paper trail. |
 | Gap | Something the trail is missing, such as "No confirmed budget found." A gap isn't an error; it's often the most useful result. |
 | Audit finding | A warning the rules raise from accepted evidence, such as money that was appropriated but never proven spent. |
@@ -95,8 +96,8 @@ A commitment's record is built only from links a person accepted.
 ## Words in the app
 
 The app has two views. **Overview** shows what the record says about the whole
-strategy. **Review** is where people build that record, one commitment at a
-time, through these stages:
+strategy, and links to a page for each commitment. **Review** is where people
+build that record, through these stages:
 
 | Stage | Meaning |
 |---|---|
@@ -113,7 +114,7 @@ A few more terms appear in the app:
 | Job | Slow work, such as reading a PDF or searching for evidence, that runs in the background while you keep working. |
 | Review key | A shared password for a team. On a deployment that sets one, every change needs it. It isn't a user account. |
 | Note | An optional plain-English explanation of an item, written ahead of time by the project's LLM and labeled AI. It never decides anything. |
-| Language profile | The word lists and patterns for one language and country, stored in the database: how money is written, which words mean "cancelled," and a glossary. Józsefváros uses the `hu` profile. |
+| Language profile | The word lists and patterns for one language and country, stored in the database: how money is written, which words mean "cancelled," how a deadline is written, who can own the work, and a glossary. Józsefváros uses the `hu` profile. |
 
 ## Measuring the models
 

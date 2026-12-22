@@ -64,8 +64,8 @@ Clicking **Ingest** in the app queues a job that turns the PDF into candidates.
 1. The parser turns each page into text. The default, pypdf, is fast. Docling
    (`PARSER=docling`) understands layout and tables and can read scanned pages;
    if it fails, pypdf takes over.
-2. The LLM reads the pages, one at a time in production (`LLM_WINDOW=1`), and
-   several calls run at once (`LLM_CONCURRENCY`). The prompt asks for JSON: for
+2. The LLM reads a few pages at a time (`LLM_WINDOW`; 1 suits small models), and
+   several calls can run at once (`LLM_CONCURRENCY`). The prompt asks for JSON: for
    each commitment, its type, a short title that keeps any printed code, a
    sentence or two, the page, and a short verbatim quote. It also lists what
    not to report: background analysis, vision statements, survey results, and
@@ -176,7 +176,7 @@ The search runs these steps:
    profile). Reciprocal rank fusion merges them. The same search also runs over
    the sites' corpus. The two result lists are fused by rank, and the top 20
    (`RERANK_K`) continue.
-7. Rerank with a cross-encoder, which reads the query with each passage and
+7. Rerank with a cross-encoder, if one is set up. It reads the query with each passage and
    scores the fit. It tells "about trees" from "about these trees." Passages
    below 0.3 relevance are dropped. Without a reranker, the job keeps the
    retrieval order and warns.
@@ -209,8 +209,11 @@ decided on are skipped, so a repeat search shows only new matches.
 
 The suggested links appear in **To review**. The reviewer reads the source, the
 passage, the reasons, and any warnings, then accepts the link with a
-relationship or rejects it. The trail uses accepted links only:
+relationship or rejects it. Paper Trail stores the date of the decision, which **What changed since** uses.
+The trail uses accepted links only:
 
+- The deadline is the last year the confirmed quote names, found with the
+  profile's `deadline_re` pattern. It never changes the status.
 - Status comes from accepted "evidence it happened," leaving out contracts
   later amended or cancelled. The furthest stage any source states wins.
 - Money lists each budget state found, never a total, and whether spending is
