@@ -162,6 +162,9 @@ The search runs these steps:
 2. Decide where to look: the registry's sources with no owner (the
    municipality's own sites) plus the sources for this commitment's owner.
    With `SITEMAPS=true`, the worker also reads those sites' sitemaps and feeds.
+   If a site's `robots.txt` can't be read, its sitemaps are skipped and a
+   warning names the site. Single pages there can still be opened when the web
+   search or the registry names them.
 3. Search each allowed domain with `site:<domain>` plus the first ten words of
    the title and the code. Short queries work better on `site:` searches.
    Registry documents are always included.
