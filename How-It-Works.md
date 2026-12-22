@@ -95,6 +95,8 @@ A few filters follow:
   language profile lists these labels (`form_labels`).
 - Two answers on one page that quote the same passage merge into one, unless
   their numbers differ ("200 fa" and "500 fa" stay separate).
+- An item without a title or text is left out, and a warning names the page and
+  how many were left out.
 
 The rest become candidates in **To confirm**. Without an LLM (`LLM_BASE_URL`
 and `LLM_MODEL` unset), the job records the document but finds nothing, and
@@ -191,8 +193,8 @@ The search runs these steps:
    retrieval order and warns.
 8. Judge, with a TypeSafe key. The judge answers four questions about each
    remaining passage in one request: same project or place, work done, a
-   decision or contract, only a plan. A table in code (`ml/judge.py`) turns the
-   answers into a relationship. A passage clearly about something else is
+   decision or contract, only a plan. A table in code (`ml/labelling.py`) turns
+   the answers into a relationship. A passage clearly about something else is
    dropped; an unsure one is marked "look closer."
 9. Read the passage. The best passage per document wins, and duplicates
    collapse. Only the matched passage is read, never the whole document,

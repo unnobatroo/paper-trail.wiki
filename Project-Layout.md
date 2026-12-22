@@ -3,14 +3,15 @@ before your first change.
 
 ## Where to start reading
 
-To follow one promise through the code, read these five files in order:
+To follow one promise through the code, follow these five steps in order:
 
 1. `sources/pdf.py` turns the PDF into pages of text.
-2. `ml/extraction.py` asks the language model for promises, and drops any whose
-   quote isn't on the page.
+2. `ml/extraction.py` runs the steps that ask the language model for promises,
+   and drops any whose quote isn't on the page.
 3. `services/evidence_service.py` is the ordered list of the evidence search's
    five steps. Each step has its own file in `services/evidence/`.
-4. `ml/judge.py` suggests how a passage relates to the promise.
+4. `ml/judge.py` asks a model about each passage, and `ml/labelling.py` turns the
+   answers into a suggested relationship.
 5. `services/review_service.py` saves a person's decision. Nothing else writes
    decisions.
 
@@ -49,6 +50,20 @@ The services are named after what they do:
 | `workspace_service.py` | Builds the rows the app shows: stage, result, and deadline |
 | `gazetteer.py` | Turns parcel numbers into street names |
 | `translation.py` | Machine translation, in development only |
+| `maintenance/` | What the maintenance commands do: erase generated data, merge duplicate commitments, and list items without a note |
+
+The models and rules in `ml/` that you'll meet first:
+
+| File in `ml/` | Job |
+|---|---|
+| `extraction.py` | The prompt, and the steps for reading a strategy |
+| `asking.py` | Asks the model, and asks again in smaller pieces |
+| `checking.py` | Turns answers into candidates, if their quote is on the page |
+| `quotes.py` | Finds a quote on its page, and compares two quotes |
+| `section_codes.py` | Tells a code such as "M1.2" from a year or a quantity |
+| `judge.py` | The questions for the judge |
+| `labelling.py` | Suggests a relationship, from the judge's answers or from how alike the texts are |
+| `matching.py` | The score of a match |
 
 ## The app
 
