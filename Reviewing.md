@@ -123,7 +123,7 @@ change the asset owner. Sources you already judged don't come back.
 
 **To review** lists one row per match, grouped by commitment, best first.
 
-![A match: the strategy's promise and the source's passage, with the choice of how they relate](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/match-card.png)
+![A match: the source's passage, with the choice of how it relates to the promise](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/match-card.png)
 
 1. Compare **The strategy promised** with **The source says**. The source's
    title opens the original page.

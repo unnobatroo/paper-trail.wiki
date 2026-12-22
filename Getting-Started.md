@@ -220,7 +220,7 @@ That's expected: this setup has no reranker.
 the strategy promised beside what the source says, and the five relationships
 to choose from.
 
-![Reviewing a match: the strategy's promise beside the source's passage, with the five relationships and the Confirm match and Reject buttons](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/match-card.png)
+![Reviewing a match: the source's passage, the five relationships, and the Confirm match and Reject buttons](https://raw.githubusercontent.com/wiki/unnobatroo/paper-trail/images/match-card.png)
 
 1. Open the source link and read the passage in context.
 2. If it shows trees being planted in the district, choose the relationship

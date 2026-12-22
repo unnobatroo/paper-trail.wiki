@@ -73,10 +73,13 @@ rules of its own.
 |---|---|
 | `pages/workspace-page.tsx` | The page itself: loads the rows and lays out the screen |
 | `hooks/use-workspace-address.ts` | What the web address shows: the view, stage, filters, and open row |
+| `hooks/use-overview-filters.ts` | The overview's filters, kept in the web address |
 | `hooks/use-bulk-actions.ts`, `components/bulk-actions.tsx` | Deciding on all ticked rows at once, and the bar for it |
 | `hooks/use-review-shortcuts.ts` | The keyboard shortcuts |
 | `hooks/use-focus-moves.ts` | Where keyboard focus goes after a decision or a switch of view |
-| `components/overview.tsx` | The overview |
+| `components/overview.tsx` | The overview: its title, main number, and the order of its cards |
+| `components/overview-funnel.tsx`, `overview-verdicts.tsx`, `overview-dates.tsx`, `overview-list.tsx` | The overview's cards: **From promise to proof**, **What the sources say**, **Deadlines** and **What changed since**, and the list |
+| `components/ledger.tsx` | The list in Review |
 | `components/commitment-page.tsx` | One commitment's own page |
 | `components/detail-pane.tsx`, `match-compare.tsx` | What opens beside the list in Review |
 | `components/tour.tsx`, `intro.tsx`, `dialogs.tsx` | The in-app help |

@@ -19,8 +19,8 @@ that weakens any of these rules isn't merged:
   deadline passed.
 - Entities, money, status, and audit cues are read from the matched passage,
   never the whole document.
-- Anything a machine wrote, such as notes, translations, and the judge's
-  answers, is labeled as machine-written and never decides anything.
+- Anything a machine wrote, such as notes and the judge's answers, is labeled
+  as machine-written and never decides anything.
 
 If your idea conflicts with one of these, open an issue before you write code.
 [[Accountability-Rules]] explains why each rule exists.
