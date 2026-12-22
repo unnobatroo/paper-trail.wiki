@@ -36,10 +36,7 @@ flowchart LR
 Keyword search uses Postgres's own stemmer, not a model.
 
 The extraction LLM also writes the optional plain-English notes
-(`maintenance notes generate`); each note names the model that wrote it. In
-development only, `POST /api/translate` calls the Hugging Face inference API
-(`opus-mt-<language>-en`) when `HF_TOKEN` is set. Production turns it off, so
-reviewers read the source.
+(`maintenance notes generate`); each note names the model that wrote it.
 
 Money, years, procurement IDs, and parcel numbers are parsed with regular
 expressions (`ml/entities.py`), not models: money must be exact, and anyone

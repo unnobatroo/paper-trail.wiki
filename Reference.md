@@ -73,8 +73,6 @@ These settings select the models and their servers.
 | `PAGE_PREFILTER` | Unset | Path to a prefilter model file, such as `src/paper_trail/ml/models/hu_pf1.json`. Pages it scores as unlikely to hold a commitment are skipped before the LLM reads them. |
 | `MODEL_CA_BUNDLE` | Unset | CA certificate for model servers only, when yours is self-signed. Public sites are verified normally. |
 | `MODEL_CACHE` | `data/models` | Where downloaded models (fastembed, GLiNER) are kept. |
-| `HF_TOKEN` | Unset | Turns on `POST /api/translate` (Hugging Face inference API). Never active in production. |
-| `MT_MODEL` | `Helsinki-NLP/opus-mt-<language>-en` | Overrides the translation model. |
 
 ### Outside the app's settings
 
@@ -193,7 +191,6 @@ header when `REVIEW_KEY` is set; without it, the API returns `403`.
 | `GET /api/trail` | | Every commitment with accepted evidence and when each source was confirmed (`confirmed_at`), status, budget states, findings, and gaps. |
 | `GET /api/jobs?kind=ingest\|find_evidence` | | Jobs of that kind still queued or running. |
 | `GET /api/jobs/{id}` | | One job: status, progress, result, and error. |
-| `POST /api/translate` | | Up to 50 texts of up to 4,000 characters, to English. `503` unless `HF_TOKEN` is set outside production. |
 
 Relationship values: `direct_implementation`, `supporting`, `budget`,
 `related_but_indirect`, and `probably_unrelated`.

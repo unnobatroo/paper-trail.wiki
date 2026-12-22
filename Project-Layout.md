@@ -49,7 +49,6 @@ The services are named after what they do:
 | `metrics_service.py` | Builds each paper trail: status, money, and gaps |
 | `workspace_service.py` | Builds the rows the app shows: stage, result, and deadline |
 | `gazetteer.py` | Turns parcel numbers into street names |
-| `translation.py` | Machine translation, in development only |
 | `maintenance/` | What the maintenance commands do: erase generated data, merge duplicate commitments, and list items without a note |
 
 The models and rules in `ml/` that you'll meet first:

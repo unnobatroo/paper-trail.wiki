@@ -31,7 +31,7 @@ them isn't merged; see [[Contributing]].
    output.
 4. Status comes from the text. "Completed" on a trail means an accepted source
    says so. Paper Trail never infers anything from a passed deadline, and takes
-   status only from evidence a person accepted as "evidence it happened."
+   status only from evidence a person accepted as "direct evidence."
 
 ```mermaid
 flowchart LR
@@ -94,7 +94,7 @@ The change then reaches every other passage that names the same artifact:
 - Each gets a "Later amended or cancelled" warning, even evidence a reviewer
   accepted before the cancellation appeared.
 - A flagged passage is never suggested above "related, but indirect."
-- Accepted "evidence it happened" that carries the warning stops counting
+- Accepted "direct evidence" that carries the warning stops counting
   toward the commitment's status, and the trail lists a finding that names it.
 - A termination passage is never read as progress; its status is "unclear."
 
@@ -143,7 +143,9 @@ the water and heating utilities, and the national government. Paper Trail
 suggests one from the wording when the commitment is confirmed, using cues such
 as *vízmű* (waterworks), *távhő* (district heating), *fővárosi* (of the
 capital), or *minisztérium* (ministry), with the profile's first owner as the
-default. A reviewer can change it with **Asset owner**.
+default. A cue counts only at the start of a word, so *önkormányzat*
+(municipality) isn't read as *kormány* (government). A reviewer can change it
+with **Asset owner**.
 
 The search covers the registry's sources with no owner (the municipality's own
 sites) plus the owner's sources, and adds the owner's name to queries on the

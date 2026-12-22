@@ -142,7 +142,7 @@ names. Some matches carry a warning:
 | Maybe routine maintenance | Repairs without an upgrade; it may not be climate action |
 
 A warning doesn't decide for you. Choose the answer that's true: a budget line
-for street trees is "budget information," not "evidence it happened," because
+for street trees is "budget information," not "direct evidence," because
 money alone doesn't prove anyone planted them.
 
 ## Read the paper trail

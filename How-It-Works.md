@@ -225,7 +225,7 @@ The trail uses accepted links only:
 
 - The deadline is the last year the confirmed quote names, found with the
   profile's `deadline_re` pattern. It never changes the status.
-- Status comes from accepted "evidence it happened," leaving out contracts
+- Status comes from accepted "direct evidence," leaving out contracts
   later amended or cancelled. The furthest stage any source states wins.
 - Money lists each budget state found, never a total, and whether spending is
   proven.

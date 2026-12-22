@@ -66,7 +66,10 @@ stops and says so.
 CI (`.github/workflows/ci.yml`) runs the same checks on every pull request and
 every push to `main`, plus [knip](https://knip.dev/) for unused files and
 dependencies, and a check that the generated API types match the API. If
-`make check` passes locally, CI passes too.
+`make check` passes locally, CI passes too. The exception is **Scans**
+(`scans.yml`), which reads test files with the real Docling. It runs only when
+that code, the package versions, or the job itself change, and `make test`
+leaves out its test.
 
 ## How a change lands
 
