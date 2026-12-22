@@ -60,6 +60,52 @@ There's no ready-made server setup. The code supports one, and it needs:
 `deploy/docker/api.Dockerfile` builds an image for the API and one for the
 worker. [[Reference]] lists every setting.
 
+### Set up the database, the API, and the worker
+
+Start from an empty database.
+
+1. As a database administrator, create the two service logins. Do this before
+   the migrations, because they grant rights only to logins that exist. Running
+   them again later doesn't add the rights.
+
+   ```sql
+   CREATE ROLE paper_trail_api LOGIN PASSWORD '<API_PASSWORD>';
+   CREATE ROLE paper_trail_worker LOGIN PASSWORD '<WORKER_PASSWORD>';
+   ```
+
+2. Create the tables and load a language profile, as the owner:
+
+   ```sh
+   export DATABASE_URL='postgresql://paper_trail:<OWNER_PASSWORD>@<HOST>/paper_trail'
+   uv run alembic -c db/alembic.ini upgrade head
+   uv run python -m paper_trail.maintenance profile import tests/fixtures/profiles/hu.json
+   ```
+
+3. Give the API and the worker these settings. Never give either one the owner
+   login.
+
+   | Setting | API | Worker |
+   |---|---|---|
+   | `APP_ENV` | `production` | `production` |
+   | `JOB_MODE` | `external` | `external` |
+   | `PROCESS_ROLE` | `api` | `worker` |
+   | `DATABASE_URL` | The `paper_trail_api` login | The `paper_trail_worker` login |
+   | `REVIEW_KEY` | The output of `openssl rand -hex 32` | Not needed |
+   | `EMBED_MODEL` | `openai:<MODEL>` | `openai:<MODEL>` |
+   | `EMBED_BASE_URL` | Your embedding server | Your embedding server |
+   | `DOCUMENT_DIR` | A folder both can read | The same folder |
+
+4. Start the API, then the worker:
+
+   ```sh
+   uv run uvicorn paper_trail.api.app:app --host 127.0.0.1 --port 8000
+   uv run python -m paper_trail.worker
+   ```
+
+The worker refuses to start with any login other than `paper_trail_worker`. The
+database and worker steps were tried on an empty PostgreSQL 16. The Docker
+images and real model servers weren't.
+
 ## Next steps
 
 To see what each model does, read [[Models]].
