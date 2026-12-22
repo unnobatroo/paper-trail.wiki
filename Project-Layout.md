@@ -57,7 +57,11 @@ rules of its own.
 
 | Path | Contents |
 |---|---|
-| `pages/workspace-page.tsx` | The page itself: the views, the stages, and the shortcuts |
+| `pages/workspace-page.tsx` | The page itself: loads the rows and lays out the screen |
+| `hooks/use-workspace-address.ts` | What the web address shows: the view, stage, filters, and open row |
+| `hooks/use-bulk-actions.ts`, `components/bulk-actions.tsx` | Deciding on all ticked rows at once, and the bar for it |
+| `hooks/use-review-shortcuts.ts` | The keyboard shortcuts |
+| `hooks/use-focus-moves.ts` | Where keyboard focus goes after a decision or a switch of view |
 | `components/overview.tsx` | The overview |
 | `components/commitment-page.tsx` | One commitment's own page |
 | `components/detail-pane.tsx`, `match-compare.tsx` | What opens beside the list in Review |
