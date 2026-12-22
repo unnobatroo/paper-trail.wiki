@@ -63,7 +63,8 @@ Clicking **Ingest** in the app queues a job that turns the PDF into candidates.
 
 1. The parser turns each page into text. The default, pypdf, is fast. Docling
    (`PARSER=docling`) understands layout and tables and can read scanned pages;
-   if it fails, pypdf takes over.
+   if it fails, pypdf takes over. Pages with no readable text are named in the
+   job's warnings, because any commitments on scanned pages would be missing.
 2. The LLM reads a few pages at a time (`LLM_WINDOW`; 1 suits small models), and
    several calls can run at once (`LLM_CONCURRENCY`). The prompt asks for JSON: for
    each commitment, its type, a short title that keeps any printed code, a
@@ -167,7 +168,9 @@ The search runs these steps:
 4. Fetch each URL once and cache it in `pages`. HTML goes through trafilatura,
    which keeps the main text; PDFs go through the parser. Redirects are checked
    against the allowlist, private addresses are refused, and downloads stop at
-   25 MB.
+   25 MB. When some of the pages found can't be read, the search says how many.
+   When none can be read, the commitment stays in **To search**, because that
+   isn't the same as finding nothing.
 5. Cut the text into passages of about 2,400 characters that overlap by 400,
    never splitting a table row. Each passage gets an embedding, keyed by model,
    chunk size, and text, so a rerun never embeds anything twice.
@@ -175,7 +178,10 @@ The search runs these steps:
    a keyword match on stems (Postgres's `hungarian` stemmer, from the language
    profile). Reciprocal rank fusion merges them. The same search also runs over
    the sites' corpus. The two result lists are fused by rank, and the top 20
-   (`RERANK_K`) continue.
+   (`RERANK_K`) continue. The corpus is built by separate jobs that follow each
+   site's `robots.txt`. If that file can't be read, nothing on the site is
+   listed or read, and the worker tries again later. A site that has none allows
+   everything.
 7. Rerank with a cross-encoder, if one is set up. It reads the query with each passage and
    scores the fit. It tells "about trees" from "about these trees." Passages
    below 0.3 relevance are dropped. Without a reranker, the job keeps the

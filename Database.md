@@ -12,7 +12,11 @@ Development and tests use a disposable pgvector container; see
 
 The code reaches it through SQLAlchemy Core:
 
-- `repositories/store.py` handles the records.
+- `repositories/database.py` holds the connection the others build on.
+- `repositories/policy.py` handles documents, candidates, and commitments.
+- `repositories/evidence.py` handles sources, passages, links, money, and
+  contracts.
+- `repositories/places.py` handles streets and parcels.
 - `repositories/index.py` handles pages, passages, and the hybrid search.
 - `repositories/corpus.py` handles the corpus.
 - `jobs/postgres.py` runs the queue.

@@ -8,8 +8,8 @@ To follow one promise through the code, read these five files in order:
 1. `sources/pdf.py` turns the PDF into pages of text.
 2. `ml/extraction.py` asks the language model for promises, and drops any whose
    quote isn't on the page.
-3. `services/evidence_service.py` searches the official sources and ranks what
-   it finds.
+3. `services/evidence_service.py` is the ordered list of the evidence search's
+   five steps. Each step has its own file in `services/evidence/`.
 4. `ml/judge.py` suggests how a passage relates to the promise.
 5. `services/review_service.py` saves a person's decision. Nothing else writes
    decisions.
@@ -36,7 +36,13 @@ The services are named after what they do:
 | File in `services/` | Job |
 |---|---|
 | `ingestion_service.py` | From a PDF to candidates |
-| `evidence_service.py` | From a commitment to suggested matches |
+| `evidence_service.py` | From a commitment to suggested matches, in the five steps below |
+| `evidence/finding.py` | Step 1: finds which official pages to read |
+| `evidence/reading.py` | Step 2: downloads those pages and stores their text |
+| `evidence/ranking.py` | Step 3: picks the passages that fit the commitment |
+| `evidence/judging.py` | Step 4: asks the judge about each passage |
+| `evidence/recording.py` | Step 5: saves the suggested matches |
+| `evidence/run.py` | Holds one search's notes: its progress, its warnings, and whether any source answered |
 | `corpus_service.py` | Lists and reads a whole official site |
 | `review_service.py` | Saves people's decisions |
 | `metrics_service.py` | Builds each paper trail: status, money, and gaps |
