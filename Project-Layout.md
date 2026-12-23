@@ -29,7 +29,7 @@ Each package may import only the ones below it. A test checks this
 | `bootstrap.py` | Reads the settings and builds everything from them |
 | `services/`, `jobs/` | The steps of the pipeline, and the queue for slow work |
 | `repositories/`, `ml/` | The database, and the models and rules |
-| `sources/` | Everything read from outside: PDFs, Office files, web pages, sitemaps, council systems, and web search |
+| `sources/` | Everything read from outside: PDFs, Office files, web pages, sitemaps, council systems, web search, and the Wayback Machine |
 | `domain/` | Plain data types and rank fusion. Imports nothing else here |
 
 The services are named after what they do:
@@ -46,6 +46,7 @@ The services are named after what they do:
 | `evidence/run.py` | Holds one search's notes: its progress, its warnings, and whether any source answered |
 | `corpus_service.py` | Lists and reads a whole official site |
 | `review_service.py` | Saves people's decisions |
+| `source_copies.py` | Keeps a copy of each confirmed source on the Wayback Machine |
 | `metrics_service.py` | Builds each paper trail: status, money, and gaps |
 | `workspace_service.py` | Builds the rows the app shows: stage, result, and deadline |
 | `gazetteer.py` | Turns parcel numbers into street names |

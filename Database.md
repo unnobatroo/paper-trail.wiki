@@ -14,8 +14,8 @@ The code reaches it through SQLAlchemy Core:
 
 - `repositories/database.py` holds the connection the others build on.
 - `repositories/policy.py` handles documents, candidates, and commitments.
-- `repositories/evidence.py` handles sources, passages, links, money, and
-  contracts.
+- `repositories/evidence.py` handles sources, passages, links, money,
+  contracts, and saved copies.
 - `repositories/places.py` handles streets and parcels.
 - `repositories/index.py` handles pages, passages, and the hybrid search.
 - `repositories/corpus.py` handles the corpus.
@@ -36,6 +36,7 @@ erDiagram
     evidence ||--o{ links : "suggested in"
     evidence ||--o{ budgets : "mentions money"
     evidence ||--o{ artifact_evidence : "names"
+    evidence ||--o| source_copies : "saved as"
     implementation_artifacts ||--o{ artifact_evidence : "named by"
     pages ||--o{ chunks : "cut into"
     pages ||--o| corpus_items : "read as"
@@ -102,6 +103,12 @@ erDiagram
         bigint artifact_id FK
         bigint evidence_id FK
     }
+    source_copies {
+        bigint evidence_id PK, FK
+        text url
+        timestamptz captured_at
+        boolean has_quote
+    }
     pages {
         bigint id PK
         text url
@@ -141,6 +148,7 @@ The pipeline writes these tables, and people decide on them.
 | `budgets` | Money quoted in a passage: the raw wording, amount, currency, budget state, and fiscal year. |
 | `implementation_artifacts` | Contracts and funded projects keyed by their official ID, with a status that only escalates. |
 | `artifact_evidence` | Which passages name which artifact. |
+| `source_copies` | Where the Wayback Machine keeps a copy of a confirmed source's page: its dated address, when it was captured, and `has_quote` (whether the confirmed passage is in it). At most one row per evidence row, deleted with it. The API and the worker can read, insert, and update rows. |
 | `notes` | Optional plain-English notes and AI suggestions per candidate or link. Only the owner login writes them (`maintenance notes`), and they never touch the review columns. |
 
 ### Deployment data
@@ -193,6 +201,7 @@ runs one or more SQL files.
 | `0016_commitment_checkable` | 023 | `commitments.checkable`, the judge's answer |
 | `0017_corpus_items_page_index` | 024 | An index that finds corpus items by page |
 | `0018_link_decided_at` | 025 | `links.decided_at`, when a match was confirmed or rejected. Until it runs, saving a match decision fails. |
+| `0019_source_copies` | 026 | `source_copies`, the saved copies of confirmed sources. Until it runs, loading matches fails. |
 
 To apply them, run:
 
@@ -219,7 +228,7 @@ The database has three logins, each with different rights.
 |---|---|---|---|
 | Owner (`paper_trail`) | Migrations, `maintenance` commands, scripts | Everything | Is never given to the running services |
 | `paper_trail_api` | The API and app process | Read everything, record review decisions, set jurisdiction; every change passes the review-key check first | Write notes or language profiles |
-| `paper_trail_worker` | The job worker | Insert documents, candidates, evidence, links, budgets, artifacts, corpus items, and unconfirmed places; update caches, jobs, and a commitment's `searched_at` and `checkable` | Accept candidates or links, create commitments, change jurisdiction, confirm places, rewrite reviewed evidence or links, or add money to reviewed evidence |
+| `paper_trail_worker` | The job worker | Insert documents, candidates, evidence, links, budgets, artifacts, corpus items, saved copies, and unconfirmed places; update caches, saved copies, jobs, and a commitment's `searched_at` and `checkable` | Accept candidates or links, create commitments, change jurisdiction, confirm places, rewrite reviewed evidence or links, or add money to reviewed evidence |
 
 Three layers enforce the worker's limits, so no single bug can break them:
 

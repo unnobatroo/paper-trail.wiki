@@ -47,6 +47,7 @@ These settings control where the search looks.
 | `ALLOWED_DOMAINS` | Empty | Extra evidence domains on top of the source registry. Prefer registry rows (`maintenance source add`). |
 | `SITEMAPS` | `false` | Also find documents in the sitemaps and feeds of allowed domains. |
 | `FETCH_WORKERS` | `2` | Pages downloaded in parallel (1 to 8). |
+| `SAVE_COPIES` | `true` | Keep a public copy of each confirmed source on the Wayback Machine; see [[How-It-Works]]. `false` never asks archive.org. Set it for both the API and the worker. |
 
 ### Models
 
@@ -84,6 +85,7 @@ Other components read these variables.
 | `FRONTEND_DIR` | The API | The built app served at `/` when it exists. Default `frontend/dist`; `/app/frontend/dist` in the image. |
 | `API_CACHE_SECONDS` | The API | Seconds a CDN may cache `GET /api` responses. `0` (off) by default. Only for read-only deployments such as the public demo. |
 | `DB_TRANSACTION_POOLER` | The API's database engine | Set to `1` behind a transaction-mode pooler, such as Supabase port 6543, to turn off prepared statements. |
+| `SAVEPAGENOW_ACCESS_KEY`, `SAVEPAGENOW_SECRET_KEY` | The worker | Optional keys of an archive.org account, meant to allow more new copies. Not tested yet. Set both as real environment variables; `.env` doesn't work for them. |
 | `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | The API's database engine | Connection pool size (default 5) and overflow (default 5). Serverless deployments set both low. |
 
 ## Make targets
@@ -109,8 +111,8 @@ Docling (scanned PDFs, tables, and Office files) and `--extra ner` for GLiNER.
 ## Maintenance CLI
 
 `python -m paper_trail.maintenance --help` lists every command. `reset`,
-`rerun`, `merge-duplicates`, `source`, and `corpus` read `DATABASE_URL` from the environment only,
-not from `.env`, and need the owner login. `profile` and `notes` use the normal
+`rerun`, `merge-duplicates`, `save-copies`, `source`, and `corpus` read
+`DATABASE_URL` from the environment only, not from `.env`, and need the owner login. `profile` and `notes` use the normal
 settings.
 
 | Command | Description |
@@ -122,6 +124,7 @@ settings.
 | `rerun` | Queues an evidence search for every commitment. A waiting identical job is reused. |
 | `rerun --ingest NAME --title T --publisher P [--url U]` | Also re-extracts a document first. `--ingest` can repeat. |
 | `merge-duplicates [--yes]` | Merges commitments with the same title and kind into one, and keeps every decision. A dry run without `--yes`. |
+| `save-copies [--limit N]` | Queues saving a copy of confirmed sources that have none, 25 by default. Each can take about a minute, and evidence searches queued after them wait. |
 | `source add URL --publisher P [--title T] [--jurisdiction J]` | Adds or updates a registry source. `J` is an owner code from the language profile, such as `public_utility_water`; omit it for the municipality's own sites. |
 | `source list` | Prints the registry with each source's owner. |
 | `profile import FILE` | Loads a language profile JSON, validated first. Examples: `hu.json`, `en.json`, and `de.json` in `tests/fixtures/profiles/`. |
@@ -184,12 +187,12 @@ header when `REVIEW_KEY` is set; without it, the API returns `403`.
 | `GET /api/commitments` | | Confirmed commitments, including `checkable` and `searched_at`. |
 | `POST /api/commitments/{id}/find-evidence` | ✓ | Job: evidence search. An identical waiting job is reused. |
 | `POST /api/commitments/{id}/jurisdiction` | ✓ | Set the asset owner: `{"jurisdiction": "public_utility_water"}`. |
-| `GET /api/links` | | Links with evidence, money, and notes; `?status=`, `?commitment_id=`, `?lite=true` drops passages and money. |
+| `GET /api/links` | | Links with evidence, money, notes, and `saved_copy` (`url`, `captured_at`, and `has_quote`, or null); `?status=`, `?commitment_id=`, `?lite=true` drops passages and money. |
 | `GET /api/links/{id}` | | One link with its full evidence. |
-| `POST /api/links/{id}/decide` | ✓ | `{"decision": "accept"\|"reject", "relationship": ...}`. |
-| `POST /api/links/bulk` | ✓ | `accept: [ids]`, `relationships: {id: relationship}`, `reject: [ids]`. |
+| `POST /api/links/{id}/decide` | ✓ | `{"decision": "accept"\|"reject", "relationship": ...}`. Accepting also queues a `save_copy` job. |
+| `POST /api/links/bulk` | ✓ | `accept: [ids]`, `relationships: {id: relationship}`, `reject: [ids]`. Accepting also queues `save_copy` jobs. |
 | `GET /api/trail` | | Every commitment with accepted evidence and when each source was confirmed (`confirmed_at`), status, budget states, findings, and gaps. |
-| `GET /api/jobs?kind=ingest\|find_evidence` | | Jobs of that kind still queued or running. |
+| `GET /api/jobs?kind=ingest\|find_evidence\|save_copy` | | Jobs of that kind still queued or running. |
 | `GET /api/jobs/{id}` | | One job: status, progress, result, and error. |
 
 Relationship values: `direct_implementation`, `supporting`, `budget`,

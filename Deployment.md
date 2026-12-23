@@ -19,7 +19,9 @@ data.
 Merging to `main` doesn't update the demo. Release it yourself:
 
 1. If the release has a new file in `db/sql/`, make the same change to the
-   tables in the `demo` schema first. Copy the tables before you do.
+   tables in the `demo` schema first. Copy the tables before you do. Let the
+   read-only login read any new table, or the pages that use it fail:
+   `source_copies`, for example, is read with every match.
 2. If the language profile changed, update its row in `demo.language_profiles`.
 3. From a clean checkout of `main`, run `npx vercel deploy --prod`.
 4. Check that `/api/meta`, `/api/workspace`, and the overview load.
@@ -101,6 +103,10 @@ Start from an empty database.
    uv run uvicorn paper_trail.api.app:app --host 127.0.0.1 --port 8000
    uv run python -m paper_trail.worker
    ```
+
+To update, run the migrations as the owner before you start the new version.
+Confirmed sources get a public copy on the Wayback Machine unless you set
+`SAVE_COPIES=false` for the API and the worker; see [[How-It-Works]].
 
 The worker refuses to start with any login other than `paper_trail_worker`. The
 database and worker steps were tried on an empty PostgreSQL 16. The Docker

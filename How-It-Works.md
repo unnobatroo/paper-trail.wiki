@@ -18,6 +18,7 @@ flowchart LR
     W --> J["Judge (optional)<br/>TypeSafe's Jev"]
     W --> S["Web search<br/>SearXNG or DuckDuckGo"]
     W --> O["Official websites<br/>allowlisted only"]
+    W --> A["Wayback Machine<br/>copies of confirmed sources"]
 ```
 
 The roles are split as follows:
@@ -233,6 +234,28 @@ The trail uses accepted links only:
   reported, and cancelled or amended contracts.
 - Gaps list what's missing: implementation evidence, completion evidence, a
   measurable target, or a confirmed budget.
+
+### Saved copies
+
+A city can change or delete a page, and then the link proves nothing. So
+accepting a source also queues a job that keeps a copy of its page on the
+Wayback Machine, archive.org's public archive.
+
+1. The worker looks for a copy that already exists, newest first.
+2. A copy counts as proof only if it isn't an error page and contains the
+   confirmed passage word for word, ignoring whitespace.
+3. If none does, the worker asks archive.org for a new copy and checks that
+   one too. A new copy without the passage is stored, but marked as no proof.
+
+Sources confirmed as "probably unrelated" are skipped. A failure never changes
+the decision: when archive.org is busy, the job is tried again, and
+`maintenance save-copies` queues whatever is still missing. The API returns the
+copy with each match; the app doesn't show it yet.
+
+<!-- prettier-ignore -->
+> [!IMPORTANT]
+> These copies are public and hard to remove. Think of that before you confirm
+> a page with personal data, or set `SAVE_COPIES=false`.
 
 ## Design choices
 
