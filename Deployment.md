@@ -21,10 +21,18 @@ Merging to `main` doesn't update the demo. Release it yourself:
 1. If the release has a new file in `db/sql/`, make the same change to the
    tables in the `demo` schema first. Copy the tables before you do. Let the
    read-only login read any new table, or the pages that use it fail:
-   `source_copies`, for example, is read with every match.
+   `source_copies`, for example, is read with every match, and `changes` by the
+   history and the feed.
 2. If the language profile changed, update its row in `demo.language_profiles`.
-3. From a clean checkout of `main`, run `npx vercel deploy --prod`.
-4. Check that `/api/meta`, `/api/workspace`, and the overview load.
+3. Once, before the first release with the history: set `PUBLIC_URL` to
+   `https://paper-trail-demo.vercel.app` in Vercel, so the feed and shared
+   previews link there.
+4. From a clean checkout of `main`, run `npx vercel deploy --prod`.
+5. Check that `/api/meta`, `/api/workspace`, `/api/changes`, and the overview
+   load.
+
+The history, the feed, and shared previews need the redesigned app to be useful
+to readers; see [[How-It-Works]].
 
 To go back, promote the previous deployment in Vercel. Preview deployments have
 no database settings, so they prove only that the build works.
@@ -93,6 +101,7 @@ Start from an empty database.
    | `PROCESS_ROLE` | `api` | `worker` |
    | `DATABASE_URL` | The `paper_trail_api` login | The `paper_trail_worker` login |
    | `REVIEW_KEY` | The output of `openssl rand -hex 32` | Not needed |
+   | `PUBLIC_URL` | The site's public address | Not needed |
    | `EMBED_MODEL` | `openai:<MODEL>` | `openai:<MODEL>` |
    | `EMBED_BASE_URL` | Your embedding server | Your embedding server |
    | `DOCUMENT_DIR` | A folder both can read | The same folder |

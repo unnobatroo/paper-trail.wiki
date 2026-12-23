@@ -21,6 +21,7 @@ These settings control how the processes run.
 | `JOB_MODE` | `internal` | `internal` runs jobs in a thread pool inside the API (development). `external` only queues them in Postgres for the worker. |
 | `REVIEW_KEY` | Empty | Shared secret for every change. Empty means open review, which is fine locally. |
 | `DEPLOYMENT` | Empty | A label beside the name in the app's header, such as the municipality's name. |
+| `PUBLIC_URL` | Unset | The address readers know the site by, such as `https://example.org`, for the links in the feed and in shared previews. When unset, the address each request came in on. |
 | `API_ORIGINS` | Empty | Comma-separated CORS origins for other clients of the REST API. The app is same-origin and doesn't need it. |
 
 ### Documents and language
@@ -83,7 +84,7 @@ Other components read these variables.
 |---|---|---|
 | `TEST_DATABASE_URL` | The test suite, `scripts/ops/check_postgres.py` | Owner login on a disposable pgvector server. |
 | `FRONTEND_DIR` | The API | The built app served at `/` when it exists. Default `frontend/dist`; `/app/frontend/dist` in the image. |
-| `API_CACHE_SECONDS` | The API | Seconds a CDN may cache `GET /api` responses. `0` (off) by default. Only for read-only deployments such as the public demo. |
+| `API_CACHE_SECONDS` | The API | Seconds a CDN may cache `GET /api` responses and the pages of promises. `0` (off) by default. Only for read-only deployments such as the public demo. |
 | `DB_TRANSACTION_POOLER` | The API's database engine | Set to `1` behind a transaction-mode pooler, such as Supabase port 6543, to turn off prepared statements. |
 | `SAVEPAGENOW_ACCESS_KEY`, `SAVEPAGENOW_SECRET_KEY` | The worker | Optional keys of an archive.org account, meant to allow more new copies. Not tested yet. Set both as real environment variables; `.env` doesn't work for them. |
 | `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | The API's database engine | Connection pool size (default 5) and overflow (default 5). Serverless deployments set both low. |
@@ -123,7 +124,7 @@ settings.
 | `reset --everything --yes` | Empties every table, including human decisions and the source registry. Only language profiles and places stay. Take a backup first. |
 | `rerun` | Queues an evidence search for every commitment. A waiting identical job is reused. |
 | `rerun --ingest NAME --title T --publisher P [--url U]` | Also re-extracts a document first. `--ingest` can repeat. |
-| `merge-duplicates [--yes]` | Merges commitments with the same title and kind into one, and keeps every decision. A dry run without `--yes`. |
+| `merge-duplicates [--yes]` | Merges commitments with the same title and kind into one, and moves their sources and decisions onto it. When two have the same source, one version stays: the one a person decided on, or the more cautious of two different decisions. `changes` records a correction if that changes what readers saw. A dry run without `--yes`. |
 | `save-copies [--limit N]` | Queues saving a copy of confirmed sources that have none, 25 by default. Each can take about a minute, and evidence searches queued after them wait. |
 | `source add URL --publisher P [--title T] [--jurisdiction J]` | Adds or updates a registry source. `J` is an owner code from the language profile, such as `public_utility_water`; omit it for the municipality's own sites. |
 | `source list` | Prints the registry with each source's owner. |
@@ -189,11 +190,19 @@ header when `REVIEW_KEY` is set; without it, the API returns `403`.
 | `POST /api/commitments/{id}/jurisdiction` | ✓ | Set the asset owner: `{"jurisdiction": "public_utility_water"}`. |
 | `GET /api/links` | | Links with evidence, money, notes, and `saved_copy` (`url`, `captured_at`, and `has_quote`, or null); `?status=`, `?commitment_id=`, `?lite=true` drops passages and money. |
 | `GET /api/links/{id}` | | One link with its full evidence. |
-| `POST /api/links/{id}/decide` | ✓ | `{"decision": "accept"\|"reject", "relationship": ...}`. Accepting also queues a `save_copy` job. |
+| `POST /api/links/{id}/decide` | ✓ | `{"decision": "accept"\|"reject", "relationship": ..., "reason": ...}`. `reason` is optional, up to 500 characters, and shown publicly. It's kept only when the decision corrects something already published. Accepting also queues a `save_copy` job. |
 | `POST /api/links/bulk` | ✓ | `accept: [ids]`, `relationships: {id: relationship}`, `reject: [ids]`. Accepting also queues `save_copy` jobs. |
 | `GET /api/trail` | | Every commitment with accepted evidence and when each source was confirmed (`confirmed_at`), status, budget states, findings, and gaps. |
+| `GET /api/changes` | | What changed on the public record, newest first: the kind, whether it's a `correction`, the promise, the source, the relationship before and after, and the reason. `?limit=` (1 to 500, default 50). |
+| `GET /api/promises/{id}/changes` | | The same for one promise. `404` for an unknown one. |
+| `GET /api/feed.xml` | | The same as an Atom feed: one entry per promise per day, the newest 50. |
+| `GET /api/promises/{id}/preview.png` | | The picture for a shared link, 1200 × 630. `404` for a promise nobody confirmed. |
+| `GET /promises/{id}` | | The app's page with the promise's title and preview tags in it, for sites that show shared links. Without a preview, the plain page. Only when the built app is there. |
 | `GET /api/jobs?kind=ingest\|find_evidence\|save_copy` | | Jobs of that kind still queued or running. |
 | `GET /api/jobs/{id}` | | One job: status, progress, result, and error. |
+
+A promise's `{id}` is its row's `id` in `GET /api/workspace`, not the
+commitment's.
 
 Relationship values: `direct_implementation`, `supporting`, `budget`,
 `related_but_indirect`, and `probably_unrelated`.

@@ -15,7 +15,7 @@ The code reaches it through SQLAlchemy Core:
 - `repositories/database.py` holds the connection the others build on.
 - `repositories/policy.py` handles documents, candidates, and commitments.
 - `repositories/evidence.py` handles sources, passages, links, money,
-  contracts, and saved copies.
+  contracts, saved copies, and the history of changes.
 - `repositories/places.py` handles streets and parcels.
 - `repositories/index.py` handles pages, passages, and the hybrid search.
 - `repositories/corpus.py` handles the corpus.
@@ -149,7 +149,27 @@ The pipeline writes these tables, and people decide on them.
 | `implementation_artifacts` | Contracts and funded projects keyed by their official ID, with a status that only escalates. |
 | `artifact_evidence` | Which passages name which artifact. |
 | `source_copies` | Where the Wayback Machine keeps a copy of a confirmed source's page: its dated address, when it was captured, and `has_quote` (whether the confirmed passage is in it). At most one row per evidence row, deleted with it. The API and the worker can read, insert, and update rows. |
+| `changes` | The public history: each time a source was confirmed (`evidence_added`), withdrawn (`evidence_withdrawn`), or given another relationship (`relationship_changed`); see below. |
 | `notes` | Optional plain-English notes and AI suggestions per candidate or link. Only the owner login writes them (`maintenance notes`), and they never touch the review columns. |
+
+#### The history of changes
+
+`links` keeps only the last decision, so without `changes`, a confirmed source
+that's later withdrawn would leave no trace. Each row holds the date, the kind
+of change, the relationship before and after, and the reason, if the reviewer
+gave one for a correction. It never says who decided.
+
+- It's append-only. The API can read and add rows, the worker can only read
+  them, and nobody but the owner can change or delete one.
+- It has no foreign keys. A history must outlive the promise or source it's
+  about, so each row copies the promise's title and the source's title and
+  address. When `maintenance merge-duplicates` merges two promises, their
+  history continues under the one that's kept.
+- The migration added earlier confirmations only where `decided_at` was known,
+  because a made-up date would be a false record. Their relationship is empty:
+  the database knows today's, not the one they were confirmed with.
+- Sources confirmed as `probably_unrelated` aren't in it. Changing a confirmed
+  source to that counts as withdrawing it.
 
 ### Deployment data
 
@@ -202,6 +222,7 @@ runs one or more SQL files.
 | `0017_corpus_items_page_index` | 024 | An index that finds corpus items by page |
 | `0018_link_decided_at` | 025 | `links.decided_at`, when a match was confirmed or rejected. Until it runs, saving a match decision fails. |
 | `0019_source_copies` | 026 | `source_copies`, the saved copies of confirmed sources. Until it runs, loading matches fails. |
+| `0020_changes` | 027 | `changes`, the public history. Until it runs, confirming a source fails. |
 
 To apply them, run:
 
@@ -227,7 +248,7 @@ The database has three logins, each with different rights.
 | Login | Used by | Can | Can't |
 |---|---|---|---|
 | Owner (`paper_trail`) | Migrations, `maintenance` commands, scripts | Everything | Is never given to the running services |
-| `paper_trail_api` | The API and app process | Read everything, record review decisions, set jurisdiction; every change passes the review-key check first | Write notes or language profiles |
+| `paper_trail_api` | The API and app process | Read everything, record review decisions, set jurisdiction; every change passes the review-key check first | Write notes or language profiles, or change or delete the history |
 | `paper_trail_worker` | The job worker | Insert documents, candidates, evidence, links, budgets, artifacts, corpus items, saved copies, and unconfirmed places; update caches, saved copies, jobs, and a commitment's `searched_at` and `checkable` | Accept candidates or links, create commitments, change jurisdiction, confirm places, rewrite reviewed evidence or links, or add money to reviewed evidence |
 
 Three layers enforce the worker's limits, so no single bug can break them:

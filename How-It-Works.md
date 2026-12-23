@@ -257,6 +257,39 @@ copy with each match; the app doesn't show it yet.
 > These copies are public and hard to remove. Think of that before you confirm
 > a page with personal data, or set `SAVE_COPIES=false`.
 
+### What readers can follow
+
+Confirming a source publishes it, so changing that decision later shouldn't
+pass in silence. Paper Trail records each time a source is confirmed,
+withdrawn, or given another relationship. The last two are marked as
+corrections, and the reviewer can add a reason that readers see. The record
+never says who decided.
+
+Readers get this history for the whole site, for one promise, and as an Atom
+feed for a feed reader. The feed groups a promise's changes by day, so a long
+review session doesn't flood anyone. A source confirmed as "probably unrelated"
+is never published as evidence, so it isn't in the history either.
+
+### What a shared link shows
+
+A promise's address, `/promises/{id}`, comes with a title and a picture that
+chat apps and social networks show with the link.
+
+- When confirmed sources show the work done, or planned, funded, or under way,
+  the picture shows the result, "Done, with evidence" or "Evidence found," and
+  how many sources there are. Sources confirmed as "probably unrelated" aren't
+  counted.
+- Otherwise it shows only the page and the strategy the promise comes from. A
+  missing result can be a gap in our own search, and a shared picture outlives
+  its correction.
+- A promise nobody confirmed gets no preview.
+
+<!-- prettier-ignore -->
+> [!NOTE]
+> The API serves all this, but readers need the redesigned app to use it.
+> Today's app doesn't show the history, link to the feed, or ask for a reason,
+> and it opens its overview at a promise's address.
+
 ## Design choices
 
 These choices make the record checkable:
