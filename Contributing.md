@@ -52,8 +52,15 @@ Run the narrowest useful check first, then widen:
    `uv run pytest tests/ml/test_extraction.py -q`.
 2. Run `make test` for the whole suite.
 3. Before you call the work done, run `make check`. It runs the tests, the
-   pre-commit hooks (ruff, and a check that `uv.lock` matches
-   `pyproject.toml`), and the front end's lint, tests, and build.
+   [ty](https://docs.astral.sh/ty/) type checker, the pre-commit hooks (ruff,
+   and a check that `uv.lock` matches `pyproject.toml`), the front end's lint,
+   tests, and build, [knip](https://knip.dev/) for unused files and
+   dependencies, and a check that the generated API types match the API. Stage
+   or commit regenerated types first.
+
+If you use Claude Code from inside the repository, a hook runs ruff and ty
+before Claude can finish, plus the front end's types and lint when `frontend/`
+differs from `main`.
 
 `make fmt` applies the hooks' fixes. `make dev` runs the app at
 <http://localhost:8000>.
@@ -64,9 +71,8 @@ are stubbed and search replays fixtures. Without `TEST_DATABASE_URL`, the run
 stops and says so.
 
 CI (`.github/workflows/ci.yml`) runs the same checks on every pull request and
-every push to `main`, plus [knip](https://knip.dev/) for unused files and
-dependencies, and a check that the generated API types match the API. If
-`make check` passes locally, CI passes too. The exception is **Scans**
+every push to `main`. If `make check` passes locally, CI passes too. The
+exception is **Scans**
 (`scans.yml`), which reads test files with the real Docling. It runs only when
 that code, the package versions, or the job itself change, and `make test`
 leaves out its test.

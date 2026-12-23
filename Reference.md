@@ -101,7 +101,8 @@ The `Makefile` wraps the common commands.
 | `make frontend-build` | Runs `npm ci` and builds the app into `frontend/dist`. |
 | `make api-types` | Regenerates `frontend/openapi.json` and `frontend/src/api/schema.d.ts` after an API change. |
 | `make test` | Runs `uv run pytest -q`. Needs `TEST_DATABASE_URL`. |
-| `make check` | Runs what CI checks: the tests, `uvx pre-commit run --all-files` (ruff, uv-lock), and the front end's lint, tests, and build. CI also runs knip. |
+| `make check` | Runs what CI checks: the tests, `uv run ty check` (types), `uvx pre-commit run --all-files` (ruff, uv-lock), the front end's lint, knip, tests, and build, and `make api-types-check`. |
+| `make api-types-check` | Regenerates the API types and fails if they differ from the staged or committed ones. |
 | `make gold-pull`, `make gold-push` | Downloads or uploads the evaluation answer keys, a private Hugging Face dataset. Needs `hf auth login`; see [[Models]]. |
 | `make fmt` | Runs the pre-commit fixers. |
 | `make clean` | Removes `.pytest_cache`, `.ruff_cache`, and `frontend/dist`. |
