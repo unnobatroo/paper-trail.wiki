@@ -126,8 +126,8 @@ settings.
 | `rerun --ingest NAME --title T --publisher P [--url U]` | Also re-extracts a document first. `--ingest` can repeat. |
 | `merge-duplicates [--yes]` | Merges commitments with the same title and kind into one, and moves their sources and decisions onto it. When two have the same source, one version stays: the one a person decided on, or the more cautious of two different decisions. `changes` records a correction if that changes what readers saw. A dry run without `--yes`. |
 | `save-copies [--limit N]` | Queues saving a copy of confirmed sources that have none, 25 by default. Each can take about a minute, and evidence searches queued after them wait. |
-| `source add URL --publisher P [--title T] [--jurisdiction J]` | Adds or updates a registry source. `J` is an owner code from the language profile, such as `public_utility_water`; omit it for the municipality's own sites. |
-| `source list` | Prints the registry with each source's owner. |
+| `source add URL --publisher P [--title T] [--jurisdiction J] [--progress-report]` | Adds or updates a registry source. `J` is an owner code from the language profile, such as `public_utility_water`; omit it for the municipality's own sites. `--progress-report` marks the city's own progress report, which the judge then reads in full for every commitment. Adding the source again without it keeps the mark. |
+| `source list` | Prints the registry with each source's owner, and which ones are progress reports. |
 | `profile import FILE` | Loads a language profile JSON, validated first. Examples: `hu.json`, `en.json`, and `de.json` in `tests/fixtures/profiles/`. |
 | `profile export CODE` | Prints a stored profile as JSON. |
 | `corpus list HOST` | Queues listing every URL a site's sitemaps and feeds name, or a German council system's papers (OParl), with each one's kind and date. |

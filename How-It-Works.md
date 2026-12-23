@@ -191,12 +191,15 @@ The search runs these steps:
 7. Rerank with a cross-encoder, if one is set up. It reads the query with each passage and
    scores the fit. It tells "about trees" from "about these trees." Passages
    below 0.3 relevance are dropped. Without a reranker, the job keeps the
-   retrieval order and warns.
+   retrieval order and warns. Passages that say next to nothing, such as a menu
+   or a table of contents, are left out before this step.
 8. Judge, with a TypeSafe key. The judge answers four questions about each
    remaining passage in one request: same project or place, work done, a
    decision or contract, only a plan. A table in code (`ml/labelling.py`) turns
    the answers into a relationship. A passage clearly about something else is
-   dropped; an unsure one is marked "look closer."
+   dropped; an unsure one is marked "look closer." With a judge, the search also
+   reads the city's own progress reports in full; see
+   [The city's own progress reports](#the-citys-own-progress-reports).
 9. Read the passage. The best passage per document wins, and duplicates
    collapse. Only the matched passage is read, never the whole document,
    because a 100-page report contains every cue word somewhere. The worker
@@ -216,6 +219,30 @@ organizations, places, and years, divided by two and capped at 1. Without the
 judge, thresholds on this score suggest the relationship, capped at "related,
 but indirect" when an audit rule raised a warning. Sources a reviewer already
 decided on are skipped, so a repeat search shows only new matches.
+
+### The city's own progress reports
+
+A progress report covers hundreds of commitments, so the passage about one of
+them is easily outranked. When a registry source is marked with
+`--progress-report` and a judge is set up, the search asks the judge about every
+passage of that report and suggests the best clear match from each one. It
+replaces the ordinary search's passage from the same report.
+
+- One search checks at most 1,000 passages, the closest first, and says so when
+  a report has more. That's at most 200 requests, or about 4 cents with Jev.
+- If the judge fails partway, the ordinary search's passages are kept, a warning
+  says that the reports weren't checked in full, and a commitment that was never
+  searched stays in **To search**.
+- A report that couldn't be read is named in a warning.
+- A report that is also a strategy is left out: a strategy isn't evidence of
+  itself.
+- Without a judge, a marked report is searched like any other page.
+
+A progress report is the city's word about itself. It shows what the city says
+it did, not that someone else checked it, so a reviewer should look for an
+independent source too.
+
+The public demo doesn't have this check yet.
 
 ## Stage 4: a person judges
 

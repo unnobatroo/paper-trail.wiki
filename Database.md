@@ -177,7 +177,7 @@ Operators manage these tables. They're never stored in the repository.
 
 | Table | Contents |
 |---|---|
-| `official_sources` | The source registry: URLs that are always searched, the allowlisted hosts, and `jurisdiction` routing for asset owners' sites. |
+| `official_sources` | The source registry: URLs that are always searched, the allowlisted hosts, `jurisdiction` routing for asset owners' sites, and `progress_report` for the city's own progress reports. |
 | `places` | The gazetteer: OpenStreetMap streets, squares, and parks, plus parcel numbers found in documents. `confirmed` stays false until a person checks. |
 | `language_profiles` | One JSON document per language code, with word lists, patterns, possible asset owners, and the glossary; see [[Concepts]]. |
 
@@ -223,6 +223,7 @@ runs one or more SQL files.
 | `0018_link_decided_at` | 025 | `links.decided_at`, when a match was confirmed or rejected. Until it runs, saving a match decision fails. |
 | `0019_source_copies` | 026 | `source_copies`, the saved copies of confirmed sources. Until it runs, loading matches fails. |
 | `0020_changes` | 027 | `changes`, the public history. Until it runs, confirming a source fails. |
+| `0021_progress_reports` | 028 | `official_sources.progress_report`, which marks the city's own progress reports. Until it runs, adding a source fails. |
 
 To apply them, run:
 

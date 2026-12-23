@@ -75,6 +75,12 @@ Measured results on Józsefváros data, labeled by an AI model:
 | Checkable (90 items, 30 held out) | Keeps 48 of 50 checkable commitments and skips 28 of 40 that aren't. Held out: 17 of 17 and 10 of 13. |
 | Matches (146 commitment-passage pairs) | Of the matches it keeps, 94% are useful, against 63% with the reranker alone. When it calls a source evidence, it's right 73% of the time, against 42%. |
 
+The judge also reads the city's own progress reports in full. On 28 Józsefváros
+commitments that the reports show progress on, search alone found the right
+passage for 10, and asking the judge about every passage found it for 19. The
+labels are an AI model's too. See
+[[The city's own progress reports|How-It-Works#the-citys-own-progress-reports]].
+
 The judge reads the strategy's own words, not the extractor's summary, because
 that's what it was measured on. Without `TYPESAFE_API_KEY`, or when the API
 can't be reached, every commitment is searched and the rules suggest the
