@@ -79,7 +79,7 @@ The judge also reads the city's own progress reports in full. On 28 Józsefváro
 commitments that the reports show progress on, search alone found the right
 passage for 10, and asking the judge about every passage found it for 19. The
 labels are an AI model's too. See
-[[The city's own progress reports|How-It-Works#the-citys-own-progress-reports]].
+[The city's own progress reports](How-It-Works#the-citys-own-progress-reports).
 
 The judge reads the strategy's own words, not the extractor's summary, because
 that's what it was measured on. Without `TYPESAFE_API_KEY`, or when the API
