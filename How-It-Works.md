@@ -197,7 +197,8 @@ The search runs these steps:
    remaining passage in one request: same project or place, work done, a
    decision or contract, only a plan. A table in code (`ml/labelling.py`) turns
    the answers into a relationship. A passage clearly about something else is
-   dropped; an unsure one is marked "look closer." With a judge, the search also
+   dropped; an unsure one is marked "look closer." One that is clearly only a
+   plan is never suggested as "direct evidence." With a judge, the search also
    reads the city's own progress reports in full; see
    [The city's own progress reports](#the-citys-own-progress-reports).
 9. Read the passage. The best passage per document wins, and duplicates
@@ -239,10 +240,12 @@ replaces the ordinary search's passage from the same report.
 - Without a judge, a marked report is searched like any other page.
 
 A progress report is the city's word about itself. It shows what the city says
-it did, not that someone else checked it, so a reviewer should look for an
-independent source too.
+it did, not that someone else checked it. So when such reports are the only
+confirmed sources that show progress, the promise's result is "City reports
+progress" (`reported`), not "Evidence found." One confirmed independent source
+of progress changes that.
 
-The public demo doesn't have this check yet.
+The public demo doesn't have this yet.
 
 ## Stage 4: a person judges
 
@@ -259,8 +262,26 @@ The trail uses accepted links only:
   proven.
 - Findings flag money appropriated but not proven spent, spending that's only
   reported, and cancelled or amended contracts.
-- Gaps list what's missing: implementation evidence, completion evidence, a
-  measurable target, or a confirmed budget.
+- Gaps list what's missing: "direct evidence," a person's mark that the promise
+  is done, or a confirmed budget.
+
+### When a promise is done
+
+A source that says "completed" can speak of one street out of ten. So a word in
+a text never makes a promise done: a reviewer marks the whole promise.
+
+- The mark needs a source confirmed as "direct evidence." The city's own
+  progress report is enough, because the reviewer takes responsibility for the
+  mark, but the source keeps its label as the city's own.
+- It belongs to the whole promise, even when the strategy repeats it and several
+  commitments came from it.
+- It goes when the last "direct evidence" of the promise is withdrawn or given
+  another relationship, and doesn't come back by itself. A reviewer can also
+  take it back, with a reason.
+- When a contract behind the evidence is later amended or cancelled, the mark
+  stays, with a warning beside it; see [[Accountability-Rules]].
+
+Marking is only in the API for now; see [[Reference]].
 
 ### Saved copies
 
@@ -288,13 +309,15 @@ copy with each match; the app doesn't show it yet.
 
 Confirming a source publishes it, so changing that decision later shouldn't
 pass in silence. Paper Trail records each time a source is confirmed,
-withdrawn, or given another relationship. The last two are marked as
-corrections, and the reviewer can add a reason that readers see. The record
-never says who decided.
+withdrawn, or given another relationship, and each time a promise is marked as
+done or loses that mark. Everything but a new source or a new mark is a
+correction, and the reviewer can add a reason that readers see. The record never
+says who decided.
 
 Readers get this history for the whole site, for one promise, and as an Atom
 feed for a feed reader. The feed groups a promise's changes by day, so a long
-review session doesn't flood anyone. A source confirmed as "probably unrelated"
+review session doesn't flood anyone. When a contract behind a done promise is
+changed later, its entry says so and gets a new date of update. A source confirmed as "probably unrelated"
 is never published as evidence, so it isn't in the history either.
 
 ### What a shared link shows
@@ -302,20 +325,19 @@ is never published as evidence, so it isn't in the history either.
 A promise's address, `/promises/{id}`, comes with a title and a picture that
 chat apps and social networks show with the link.
 
-- When confirmed sources show the work done, or planned, funded, or under way,
-  the picture shows the result, "Done, with evidence" or "Evidence found," and
-  how many sources there are. Sources confirmed as "probably unrelated" aren't
-  counted.
-- Otherwise it shows only the page and the strategy the promise comes from. A
+- When a promise is marked as done, or confirmed sources show progress, the
+  picture shows the result, "Evidence it's done," "Evidence found," or "City
+  reports progress," and how many sources there are. Sources confirmed as
+  "probably unrelated" aren't counted.
+- Otherwise, and when a contract behind the evidence was later changed, it shows only the page and the strategy the promise comes from. A
   missing result can be a gap in our own search, and a shared picture outlives
   its correction.
 - A promise nobody confirmed gets no preview.
 
 <!-- prettier-ignore -->
 > [!NOTE]
-> The API serves all this, but readers need the redesigned app to use it.
-> Today's app doesn't show the history, link to the feed, or ask for a reason,
-> and it opens its overview at a promise's address.
+> The public demo still runs an earlier version, without the history, the feed,
+> the done mark, and "City reports progress."
 
 ## Design choices
 

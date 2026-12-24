@@ -142,14 +142,14 @@ The pipeline writes these tables, and people decide on them.
 |---|---|
 | `documents` | Ingested strategy documents: title, publisher, and official URL. |
 | `candidates` | The LLM's proposals, each with its page, verbatim quote (`source_excerpt`), `excerpt_on_page`, and `review_status`. |
-| `commitments` | Confirmed candidates, forming a tree through `parent_id`. Each has an `asset_owner_jurisdiction`, `searched_at` (when its evidence search last finished), and `checkable` (the judge's probability that it names an action; null when not asked). |
+| `commitments` | Confirmed candidates, forming a tree through `parent_id`. Each has an `asset_owner_jurisdiction`, `searched_at` (when its evidence search last finished), `checkable` (the judge's probability that it names an action; null when not asked), and `done_at` (when a person marked the promise as done; null when nobody has). |
 | `evidence` | Matched passages from official sources: URL, passage, organizations, places, dates, status hint, polarity, flags, procurement IDs, and parcels. One row per commitment and URL. |
 | `links` | Suggested commitment-evidence matches: score, features, reasons, and the suggested and final relationship. `review_status` starts as `unreviewed`. `decided_at` is when a person decided; it's empty for decisions made before the column existed. |
 | `budgets` | Money quoted in a passage: the raw wording, amount, currency, budget state, and fiscal year. |
 | `implementation_artifacts` | Contracts and funded projects keyed by their official ID, with a status that only escalates. |
 | `artifact_evidence` | Which passages name which artifact. |
 | `source_copies` | Where the Wayback Machine keeps a copy of a confirmed source's page: its dated address, when it was captured, and `has_quote` (whether the confirmed passage is in it). At most one row per evidence row, deleted with it. The API and the worker can read, insert, and update rows. |
-| `changes` | The public history: each time a source was confirmed (`evidence_added`), withdrawn (`evidence_withdrawn`), or given another relationship (`relationship_changed`); see below. |
+| `changes` | The public history: each time a source was confirmed (`evidence_added`), withdrawn (`evidence_withdrawn`), or given another relationship (`relationship_changed`), and each time a promise was marked as done (`marked_done`) or lost that mark (`done_withdrawn`); see below. |
 | `notes` | Optional plain-English notes and AI suggestions per candidate or link. Only the owner login writes them (`maintenance notes`), and they never touch the review columns. |
 
 #### The history of changes
@@ -168,6 +168,8 @@ gave one for a correction. It never says who decided.
 - The migration added earlier confirmations only where `decided_at` was known,
   because a made-up date would be a false record. Their relationship is empty:
   the database knows today's, not the one they were confirmed with.
+- Entries about the done mark are about the promise, so they name no source. A
+  promise can have several commitments, and still gets one entry.
 - Sources confirmed as `probably_unrelated` aren't in it. Changing a confirmed
   source to that counts as withdrawing it.
 
@@ -223,7 +225,8 @@ runs one or more SQL files.
 | `0018_link_decided_at` | 025 | `links.decided_at`, when a match was confirmed or rejected. Until it runs, saving a match decision fails. |
 | `0019_source_copies` | 026 | `source_copies`, the saved copies of confirmed sources. Until it runs, loading matches fails. |
 | `0020_changes` | 027 | `changes`, the public history. Until it runs, confirming a source fails. |
-| `0021_progress_reports` | 028 | `official_sources.progress_report`, which marks the city's own progress reports. Until it runs, adding a source fails. |
+| `0021_progress_reports` | 028 | `official_sources.progress_report`, which marks the city's own progress reports. Until it runs, adding a source and reading confirmed sources fail. |
+| `0022_promise_done` | 029 | `commitments.done_at`, the mark that a promise is done, and its entries in `changes`. Until it runs, saving a match decision fails. |
 
 To apply them, run:
 
@@ -249,8 +252,8 @@ The database has three logins, each with different rights.
 | Login | Used by | Can | Can't |
 |---|---|---|---|
 | Owner (`paper_trail`) | Migrations, `maintenance` commands, scripts | Everything | Is never given to the running services |
-| `paper_trail_api` | The API and app process | Read everything, record review decisions, set jurisdiction; every change passes the review-key check first | Write notes or language profiles, or change or delete the history |
-| `paper_trail_worker` | The job worker | Insert documents, candidates, evidence, links, budgets, artifacts, corpus items, saved copies, and unconfirmed places; update caches, saved copies, jobs, and a commitment's `searched_at` and `checkable` | Accept candidates or links, create commitments, change jurisdiction, confirm places, rewrite reviewed evidence or links, or add money to reviewed evidence |
+| `paper_trail_api` | The API and app process | Read everything, record review decisions, mark promises as done, set jurisdiction; every change passes the review-key check first | Write notes or language profiles, or change or delete the history |
+| `paper_trail_worker` | The job worker | Insert documents, candidates, evidence, links, budgets, artifacts, corpus items, saved copies, and unconfirmed places; update caches, saved copies, jobs, and a commitment's `searched_at` and `checkable` | Accept candidates or links, create commitments, mark promises as done, change jurisdiction, confirm places, rewrite reviewed evidence or links, or add money to reviewed evidence |
 
 Three layers enforce the worker's limits, so no single bug can break them:
 

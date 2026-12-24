@@ -16,7 +16,7 @@ that weakens any of these rules isn't merged:
 - Budget states are never merged or added, currencies are never mixed, and
   numbers are never invented.
 - Status comes from the text. "Completed" means a source said so, not that a
-  deadline passed.
+  deadline passed. Only a person marks a promise as done.
 - Entities, money, status, and audit cues are read from the matched passage,
   never the whole document.
 - Anything a machine wrote, such as notes and the judge's answers, is labeled

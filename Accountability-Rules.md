@@ -32,6 +32,9 @@ them isn't merged; see [[Contributing]].
 4. Status comes from the text. "Completed" on a trail means an accepted source
    says so. Paper Trail never infers anything from a passed deadline, and takes
    status only from evidence a person accepted as "direct evidence."
+5. Done is a person's decision. A source that says "completed" can speak of one
+   street out of ten, so no word in a text makes a promise done. A reviewer
+   marks the whole promise; see [[How-It-Works]].
 
 ```mermaid
 flowchart LR
@@ -96,6 +99,9 @@ The change then reaches every other passage that names the same artifact:
 - A flagged passage is never suggested above "related, but indirect."
 - Accepted "direct evidence" that carries the warning stops counting
   toward the commitment's status, and the trail lists a finding that names it.
+- A promise that a person marked as done stays marked, but its row and its
+  "marked done" entry in the history carry `contract_changed`. The feed says it
+  in words, and the picture for a shared link shows no result.
 - A termination passage is never read as progress; its status is "unclear."
 
 ## 3. Budget states

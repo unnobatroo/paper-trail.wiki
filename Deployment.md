@@ -22,7 +22,8 @@ Merging to `main` doesn't update the demo. Release it yourself:
    tables in the `demo` schema first. Copy the tables before you do. Let the
    read-only login read any new table, or the pages that use it fail:
    `source_copies`, for example, is read with every match, and `changes` by the
-   history and the feed.
+   history and the feed. Do this before you release the code: the new version
+   needs the new tables, and additions like these don't disturb the old one.
 2. If the language profile changed, update its row in `demo.language_profiles`.
 3. Once, before the first release with the history: set `PUBLIC_URL` to
    `https://paper-trail-demo.vercel.app` in Vercel, so the feed and shared
@@ -31,8 +32,8 @@ Merging to `main` doesn't update the demo. Release it yourself:
 5. Check that `/api/meta`, `/api/workspace`, `/api/changes`, and the overview
    load.
 
-The history, the feed, and shared previews need the redesigned app to be useful
-to readers; see [[How-It-Works]].
+The demo doesn't have migrations 026 to 029 yet, so it runs without saved
+copies, the history, the check of the city's reports, and the done mark.
 
 To go back, promote the previous deployment in Vercel. Preview deployments have
 no database settings, so they prove only that the build works.

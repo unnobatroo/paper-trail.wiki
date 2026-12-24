@@ -74,7 +74,7 @@ one, and the reviewer chooses:
 
 | Relationship | Shown as | Meaning |
 |---|---|---|
-| `direct_implementation` | direct evidence | The source documents work on this commitment. |
+| `direct_implementation` | direct evidence | The source shows that work on this commitment was carried out, is running, or was formally decided. A plan or a proposal isn't enough. |
 | `supporting` | supporting evidence | Useful context that doesn't prove the work was done. |
 | `budget` | budget information | A cost, a budget line, or reported spending. |
 | `related_but_indirect` | related, but indirect | Related work with a loose connection. |
@@ -87,8 +87,10 @@ A commitment's record is built only from links a person accepted.
 | Term | Meaning |
 |---|---|
 | Status | What accepted "direct evidence" says about the work: announced, planned, in preparation, in progress, or completed. Paper Trail never infers status from a passed deadline. |
+| Done | A person said that the whole promise is done. It needs a source confirmed as "direct evidence"; a source that says "completed" isn't enough by itself. |
+| City reports progress | Only the city's own progress reports show progress. No independent source confirms it yet. |
 | Budget state | Where a money figure sits in the budget cycle: estimated cost, appropriation, amended appropriation, contracted price, final accounts, or reported spending. Paper Trail never adds figures from different states; see [[Accountability-Rules]]. |
-| Deadline | The year a promise is due, read from the strategy's own words. "Deadline passed" means the year is over and no confirmed source says the work was completed, not that nothing was done. |
+| Deadline | The year a promise is due, read from the strategy's own words. "Deadline passed" means the year is over and nobody marked the promise as done, not that nothing was done. |
 | Trail | Everything on record for a commitment: accepted evidence, status, money, and audit findings. Also called the paper trail. |
 | Gap | Something the trail is missing, such as "No confirmed budget found." A gap isn't an error; it's often the most useful result. |
 | Audit finding | A warning the rules raise from accepted evidence, such as money that was appropriated but never proven spent. |

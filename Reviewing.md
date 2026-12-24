@@ -40,11 +40,16 @@ optional judge on, neither are goals and themes; see [[Concepts]].
 
 | Label | Meaning |
 |---|---|
-| Done, with evidence | A confirmed source says the work was completed |
-| Evidence of progress | Confirmed sources show it planned, funded, or under way |
-| Searched, no progress found | The official sources were searched and show no progress |
-| Matches to review | The search found possible sources that nobody has judged yet |
-| Waiting for a search | Confirmed, but not searched in full yet |
+| Evidence it's done | A person marked the whole promise as done, based on "direct evidence" |
+| Evidence found | A confirmed source shows work on it or money for it |
+| City reports progress | Only the city's own progress reports show progress |
+| Being checked | The search found possible sources that nobody has judged yet |
+| No evidence found yet | The official sources were searched, and nothing confirmed shows progress |
+| Not looked up yet | Confirmed, but not searched in full yet |
+
+The public demo still runs an earlier version. There, a promise counts as done
+when a confirmed source says the work was completed, and the city's own reports
+count like any other source.
 
 ### Deadlines
 
@@ -52,8 +57,8 @@ The year comes from the strategy's own words. When a promise names several
 years, the last one counts. When no year is found, the commitment has no
 deadline.
 
-"Deadline passed" means only that the year is over and no confirmed source says
-the work was completed. It doesn't prove that nothing was done.
+"Deadline passed" means only that the year is over and nobody marked the promise
+as done. It doesn't prove that nothing was done.
 
 ### What changed since
 
@@ -143,7 +148,9 @@ names. Some matches carry a warning:
 
 A warning doesn't decide for you. Choose the answer that's true: a budget line
 for street trees is "budget information," not "direct evidence," because
-money alone doesn't prove anyone planted them.
+money alone doesn't prove anyone planted them. A plan or a proposal isn't
+"direct evidence" either: something has to be carried out, running, or formally
+decided.
 
 ## Read the paper trail
 

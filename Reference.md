@@ -175,7 +175,7 @@ header when `REVIEW_KEY` is set; without it, the API returns `403`.
 | `GET /healthz` | | Liveness. |
 | `GET /readyz` | | A database write check in a rolled-back transaction; `503` on failure. |
 | `GET /api/meta` | | What the deployment runs: embedder, reranker, search provider, whether an LLM is configured, `review_required`, the language profile, the possible asset owners, and the glossary. |
-| `GET /api/workspace` | | The rows the app shows, each with its stage, result (`verdict`), `deadline_year`, and `deadline` (`passed`, `soon`, or `later`). Filters: `?stage=`, `?type=`, `?q=`, `?headings=true`. Includes the stage counts. |
+| `GET /api/workspace` | | The rows the app shows, each with its stage, result (`verdict`: `done`, `progress`, `reported`, `review`, `gap`, `unsearched`, or null when it isn't tracked), `done_at`, `contract_changed`, `deadline_year`, and `deadline` (`passed`, `soon`, or `later`). Filters: `?stage=`, `?type=`, `?q=`, `?headings=true`. Includes the stage counts. |
 | `GET /api/documents` | | Ingested documents. |
 | `GET /api/documents/available` | | Files in the document folder. |
 | `GET /api/documents/{id}/pages/{page}/image` | | A page of the strategy as an image. |
@@ -193,8 +193,9 @@ header when `REVIEW_KEY` is set; without it, the API returns `403`.
 | `POST /api/links/{id}/decide` | ✓ | `{"decision": "accept"\|"reject", "relationship": ..., "reason": ...}`. `reason` is optional, up to 500 characters, and shown publicly. It's kept only when the decision corrects something already published. Accepting also queues a `save_copy` job. |
 | `POST /api/links/bulk` | ✓ | `accept: [ids]`, `relationships: {id: relationship}`, `reject: [ids]`. Accepting also queues `save_copy` jobs. |
 | `GET /api/trail` | | Every commitment with accepted evidence and when each source was confirmed (`confirmed_at`), status, budget states, findings, and gaps. |
-| `GET /api/changes` | | What changed on the public record, newest first: the kind, whether it's a `correction`, the promise, the source, the relationship before and after, and the reason. `?limit=` (1 to 500, default 50). |
+| `GET /api/changes` | | What changed on the public record, newest first: the kind, whether it's a `correction`, the promise, the source, the relationship before and after, and the reason. An entry about the done mark has no source, and `contract_changed` says that a contract behind it was later amended or cancelled. `?limit=` (1 to 500, default 50). |
 | `GET /api/promises/{id}/changes` | | The same for one promise. `404` for an unknown one. |
+| `POST /api/promises/{id}/done` | ✓ | Mark the whole promise as done, or take that back: `{"done": true\|false, "reason": ...}`. `reason` is optional, shown publicly, and kept only when the mark is taken back. Returns `done_at`. `409` without a source confirmed as direct evidence. |
 | `GET /api/feed.xml` | | The same as an Atom feed: one entry per promise per day, the newest 50. |
 | `GET /api/promises/{id}/preview.png` | | The picture for a shared link, 1200 × 630. `404` for a promise nobody confirmed. |
 | `GET /promises/{id}` | | The app's page with the promise's title and preview tags in it, for sites that show shared links. Without a preview, the plain page. Only when the built app is there. |
