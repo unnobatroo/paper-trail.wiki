@@ -77,6 +77,9 @@ exception is **Scans**
 that code, the package versions, or the job itself change, and `make test`
 leaves out its test.
 
+**Images** (`images.yml`) builds the two Docker images when something that goes
+into them changes, and loads their code once.
+
 ## How a change lands
 
 For anything larger than a typo, open an issue first; agreeing on a direction

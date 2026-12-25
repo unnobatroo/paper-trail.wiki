@@ -119,8 +119,9 @@ Confirmed sources get a public copy on the Wayback Machine unless you set
 `SAVE_COPIES=false` for the API and the worker; see [[How-It-Works]].
 
 The worker refuses to start with any login other than `paper_trail_worker`. The
-database and worker steps were tried on an empty PostgreSQL 16. The Docker
-images and real model servers weren't.
+database and worker steps were tried on an empty PostgreSQL 16. GitHub
+builds the Docker images and loads their code, but they weren't tried running
+together, and neither were real model servers.
 
 ## Next steps
 
