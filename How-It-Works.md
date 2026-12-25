@@ -96,8 +96,9 @@ A few filters follow:
   language profile lists these labels (`form_labels`).
 - Two answers on one page that quote the same passage merge into one, unless
   their numbers differ ("200 fa" and "500 fa" stay separate).
-- An item without a title or text is left out, and a warning names the page and
-  how many were left out.
+- An item without a title or text, or whose quote isn't on its page, is left
+  out, and a warning names the page and how many were left out. A word split by
+  a hyphen at the end of a line still counts as found.
 
 The rest become candidates in **To confirm**. Without an LLM (`LLM_BASE_URL`
 and `LLM_MODEL` unset), the job records the document but finds nothing, and
